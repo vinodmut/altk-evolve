@@ -359,6 +359,22 @@ Add hello.py</pre>
   | select(.phase == "request" and .inference) | .plugins.evolve // empty] | first | {ids, sources}'</code></pre></div>
 <pre class="out">{"ids":["2","3"],"sources":["cortex:&lt;S1&gt;:&lt;batch&gt;","cortex:&lt;S1&gt;:&lt;batch&gt;"]}</pre>
   <div class="callout why"><span class="icon">i</span><div><p><b><code>sources</code> names the step 6 session.</b> What Codex did differently this time, it learned there.</p></div></div>
+  <h3>See the block it injected</h3>
+  <p>For Codex, the plugin sets the request's <code>instructions</code> to Codex's own instructions, a blank line, then a block of guidelines. Cortex records that it rewrote the request, in <code>plugins.evolve</code> as in step 5, but it doesn't keep the rewritten body, and its log doesn't mention injections. The block is built the same way every time, though, so it can be rebuilt from the session's <code>ids</code> and evolve's data:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>ids=$(curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions/$S2 | jq -r '[.events[] | select(.phase == "request") | .plugins.evolve? // empty | select(.injected)] | first | .ids | join(",")')
+jq -r --arg ids "$ids" '
+  ($ids | split(",")) as $want | .entities as $all
+  | "&lt;evolve-guidelines source=\"altk-evolve\" ids=\"\($ids)\"&gt;",
+    "Guidelines learned from earlier sessions on this machine. Apply them when they are relevant to the task; ignore them otherwise.",
+    ($want | to_entries[] | .key as $i | .value as $id | $all[] | select((.id | tostring) == $id)
+      | "\($i + 1). \(.content | gsub("&lt;/?\\s*(evolve-guidelines|system-reminder)\\b[^&gt;]*&gt;"; ""; "i") | gsub("^\\s+|\\s+$"; "") | gsub("\n"; " "))"),
+    "&lt;/evolve-guidelines&gt;"' "$EVOLVE_HOME/data/cortex.json"</code></pre></div>
+<pre class="out">&lt;evolve-guidelines source="altk-evolve" ids="2,3"&gt;
+Guidelines learned from earlier sessions on this machine. Apply them when they are relevant to the task; ignore them otherwise.
+1. When committing in this repo, include a `Change-Class: &lt;value&gt;` trailer (e.g. `Change-Class: minor`) in the commit message body on the first attempt, after a blank line following the subject.
+2. …
+&lt;/evolve-guidelines&gt;</pre>
+  <p>Each line is a guideline's text, in the order of <code>ids</code>, with line breaks flattened. It is the guideline's text as it is now: one edited or merged since the session can read differently from what was sent.</p>
 </section>
 
 <section class="card" id="withdraw">
