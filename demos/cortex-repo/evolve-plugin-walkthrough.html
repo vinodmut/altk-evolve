@@ -116,7 +116,7 @@ recent() { curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions \
     <tr><td><code>ev</code></td><td>The evolve CLI with <code>--local</code>. It uses <code>$EVOLVE_HOME</code>, so it sees the server's data from any directory.</td></tr>
     <tr><td><code>recent</code></td><td>Prints the id of your newest Codex session in Cortex.</td></tr>
   </table>
-  <p>You will use two terminals. <b>Terminal 1</b> runs evolve; <b>terminal 2</b> is for everything else.</p>
+  <p>You will use two terminals. <b>Terminal 1</b> runs evolve; <b>terminal 2</b> is for everything else. A third is optional, for watching guidelines arrive in step 6.</p>
   <p>Each Codex task comes two ways: a <code>codex exec</code> command that runs it in one go, or a prompt to paste into Codex run interactively. Both have a Copy button.</p>
 </section>
 
@@ -304,6 +304,9 @@ S1=$(recent); rejections $S1</code></pre></div>
 <pre class="out">… msg="evolve: sent idle session to learn from" session=&lt;S1&gt; messages=14 batch=&lt;batch&gt;</pre>
   <p>Terminal 1 shows evolve calling its model. A few seconds later, the rule is in <code>cortex</code>:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>ev entities list cortex --type guideline</code></pre></div>
+  <p class="or">Or watch them arrive, from a third terminal with the variables set:</p>
+  <div class="cmd" data-label="Terminal 3 · optional"><pre><code>watch -d -n 5 'COLUMNS=160 uvx -q --from "$EVOLVE_SPEC" evolve --local entities list cortex --type guideline'</code></pre></div>
+  <p><code>watch</code> runs its command with <code>sh</code>, which can't see the <code>ev</code> function, so the command spells out the <code>uvx</code> call. <code>-d</code> highlights what changed since the last refresh, and <code>COLUMNS=160</code> shows more of each guideline. Stop it with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>. macOS doesn't come with <code>watch</code>: <code>brew install watch</code>.</p>
   <p>Show the one about the trailer, with its id from the list:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>ID=2            <span class="c"># ← the trailer guideline's id, from the list</span>
 ev entities show cortex $ID</code></pre></div>
