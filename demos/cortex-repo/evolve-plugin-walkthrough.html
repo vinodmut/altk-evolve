@@ -93,19 +93,19 @@ pre.out { white-space: pre-wrap; }
     <tr><td>Codex routed through it</td><td><code>agentop configure codex enable</code>. It adds Cortex's proxy and CA to <code>~/.codex/.env</code>, so plain <code>codex</code> goes through Cortex.</td></tr>
     <tr><td>Codex can reach its model</td><td><code>codex exec --skip-git-repo-check "Say hi."</code> answers. A <code>401 Unauthorized</code> means the key for Codex's model provider is wrong or has expired.</td></tr>
     <tr><td>uv</td><td><code>uv --version</code>. Its <code>uvx</code> runs evolve without a checkout.</td></tr>
-    <tr><td>altk-evolve with <code>--local</code></td><td>For now, the <code>feat/local-preset</code> branch of <code>vinodmut/altk-evolve</code>, pinned below. Later, the first release that has it.</td></tr>
+    <tr><td>altk-evolve with <code>--local</code> and PR #489</td><td>For now, the <code>demo-local-preset-489</code> branch of <code>vinodmut/altk-evolve</code>, pinned below: the <code>--local</code> work, plus the structured-output fix in <a href="https://github.com/AgentToolkit/altk-evolve/pull/489">altk-evolve #489</a>. Later, the first release that has both.</td></tr>
     <tr><td>An LLM for evolve</td><td>Any litellm model. Evolve calls it to write guidelines.</td></tr>
   </table>
   <p>Set these in <b>each</b> terminal:</p>
   <div class="cmd" data-label="Both terminals"><pre><code>export DEV=/tmp/cortex-evolve                 <span class="c"># scratch space for this walkthrough</span>
 export EVOLVE_HOME=$DEV/evolve                <span class="c"># evolve's settings and data</span>
-export EVOLVE_SPEC="altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@7aad156053cd44ca54b95dcc1d6d3516171bc5b2"
+export EVOLVE_SPEC="altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@c63827d4e0be4cc8d64b603326e4327f8d2246ae"
 ev() { uvx -q --from "$EVOLVE_SPEC" evolve --local "$@"; }
 recent() { curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions \
   | jq -r '[.sessions[] | select(.agent == "codex")] | max_by(.createdAt) | .id'; }</code></pre></div>
   <table>
     <tr><th>Name</th><th>What it is</th></tr>
-    <tr><td><code>EVOLVE_SPEC</code></td><td>What <code>uvx</code> installs. It is pinned to a commit so <code>uvx</code> can't reuse a stale build of the branch. Once a release has <code>--local</code>, it becomes just <code>altk-evolve</code>.</td></tr>
+    <tr><td><code>EVOLVE_SPEC</code></td><td>What <code>uvx</code> installs: the branch's commit. It is pinned so <code>uvx</code> can't reuse a stale build of the branch. Once a release has both, it becomes just <code>altk-evolve</code>.</td></tr>
     <tr><td><code>ev</code></td><td>The evolve CLI with <code>--local</code>. It uses <code>$EVOLVE_HOME</code>, so it sees the server's data from any directory.</td></tr>
     <tr><td><code>recent</code></td><td>Prints the id of your newest Codex session in Cortex.</td></tr>
   </table>
@@ -141,7 +141,7 @@ EOF</code></pre></div>
     <li><code>EVOLVE_INJECTION_MODE=retrieval</code>, which the plugin needs;</li>
     <li>telemetry off.</li>
   </ul>
-  <div class="callout why"><span class="icon">i</span><div><p><b>Use a model that returns valid structured output.</b> Through a litellm gateway, <code>aws/claude-sonnet-5</code> sends its answer as a string where evolve expects a list, so every learning attempt fails with <code>JSONSchemaValidationError</code>. <code>aws/claude-sonnet-5-5</code> and <code>aws/claude-opus-5-5</code> work.</p></div></div>
+  <div class="callout why"><span class="icon">i</span><div><p><b>Why the branch includes #489.</b> With the litellm that <code>uvx</code> installs, evolve asked litellm to check each structured reply against its schema. litellm rejected replies evolve itself accepts: a list sent as a string, from <code>aws/claude-sonnet-5</code>, or a guideline missing a field that has a default, from <code>aws/claude-sonnet-5-5</code>. Learning then failed for that session on every attempt. With #489, evolve checks the reply itself, and repairs or fills in those cases.</p></div></div>
 </section>
 
 <section class="card" id="evolve">
@@ -307,7 +307,7 @@ Metadata:
       <tr><th>You see</th><th>Meaning</th><th>Do</th></tr>
       <tr><td>No <code>sent</code> line after 2 minutes</td><td>The session had fewer than 2 successful turns</td><td>Use a task that makes at least one tool call</td></tr>
       <tr><td><code>… failed; will retry</code></td><td>Evolve's model call failed. The error follows on the same line</td><td>Fix <code>$EVOLVE_HOME/config.env</code> and restart terminal 1. The plugin sends the same batch again after 30 s, then after 1, 2, 4 and 8 minutes</td></tr>
-      <tr><td><code>JSONSchemaValidationError</code> in that error</td><td>The model returned malformed structured output</td><td>Use another model: see the note in <a href="#settings">step 2</a></td></tr>
+      <tr><td><code>JSONSchemaValidationError</code> in that error</td><td>Evolve is a build without #489</td><td>Check that <code>EVOLVE_SPEC</code> is the pinned commit above, in both terminals, and restart terminal 1</td></tr>
       <tr><td>Sent, but no guideline</td><td>Evolve judged the session not worth one</td><td>Expected for trivial sessions. A session that hits an error and recovers teaches the most</td></tr>
     </table>
   </div></details>
