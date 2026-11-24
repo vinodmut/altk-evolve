@@ -25,12 +25,13 @@ pre.out { white-space: pre-wrap; }
 <body>
 
 <header class="hero"><div class="hero-inner">
-  <span class="eyebrow">Hands-on walkthrough · your installed Cortex · one namespace</span>
+  <span class="eyebrow">Hands-on walkthrough · Codex · your installed Cortex · one namespace</span>
   <h1>The evolve loop, with the Cortex you already run</h1>
-  <p>Watch Claude Code learn a repository's rule in one session and follow it in the next. The Cortex <code>evolve</code> plugin sends each finished session to an altk-evolve server, which writes guidelines from it. In later sessions, the plugin injects the guidelines that fit the task.</p>
+  <p>Watch Codex learn a repository's rule in one session and follow it in the next. The Cortex <code>evolve</code> plugin sends each finished session to an altk-evolve server, which writes guidelines from it. In later sessions, the plugin injects the guidelines that fit the task. Only Codex takes part, so Claude Code keeps working as usual.</p>
   <div class="facts">
     <div class="fact"><span>Time</span><b>About 15 minutes</b></div>
     <div class="fact"><span>To build or check out</span><b>Nothing: evolve runs with uvx</b></div>
+    <div class="fact"><span>Agent</span><b>Codex only</b></div>
     <div class="fact"><span>Terminals</span><b>Two</b></div>
     <div class="fact"><span>Review</span><b>Off: one namespace</b></div>
   </div>
@@ -58,7 +59,7 @@ pre.out { white-space: pre-wrap; }
   <h2>How it fits together</h2>
   <p>You use the Cortex that is already installed and running. You add an evolve server, started with <code>uvx</code>, and one entry in your Cortex config. Learned guidelines go into the namespace that is served, so the loop closes without a review step.</p>
   <div class="flow">
-    <div class="node"><b>Claude Code</b>Any session, run as you run it today<span class="tag">→ :47600</span></div>
+    <div class="node"><b>Codex</b>Any <code>codex exec</code> session, run as usual<span class="tag">→ :47600</span></div>
     <div class="node"><b>Your Cortex</b>Adds this task's guidelines to the system prompt<span class="tag">evolve plugin</span></div>
     <div class="node"><b>Evolve</b>Once the session has been idle 60 s, learns from it<span class="tag">MCP :8201</span></div>
     <div class="node"><b>Namespace <code>cortex</code></b>Learned into, and served from<span class="tag">no review</span></div>
@@ -67,19 +68,19 @@ pre.out { white-space: pre-wrap; }
   <table class="steps">
     <tr><th>Step</th><th>What you will see</th><th>Time</th></tr>
     <tr><td><a href="#plugin">1–4</a></td><td>Evolve running, and the plugin last in your Cortex's pipeline</td><td>5 min</td></tr>
-    <tr><td><a href="#inject">5</a></td><td>A guideline you seed changes Claude's reply</td><td>1 min</td></tr>
-    <tr><td><a href="#teach">6</a></td><td>A commit hook stops Claude, Claude recovers, and evolve learns the rule</td><td>3 min</td></tr>
+    <tr><td><a href="#inject">5</a></td><td>A guideline you seed changes Codex's reply</td><td>1 min</td></tr>
+    <tr><td><a href="#teach">6</a></td><td>A commit hook stops Codex, Codex recovers, and evolve learns the rule</td><td>3 min</td></tr>
     <tr><td><a href="#follow">7</a></td><td>A new session gets the learned rule and commits right the first time</td><td>1 min</td></tr>
     <tr><td><a href="#withdraw">8</a></td><td>You withdraw a guideline, and new sessions stop getting it</td><td>1 min</td></tr>
   </table>
   <div class="callout caution"><span class="icon">!</span><div>
-    <p><b>This turns review off for every Claude Code session through your Cortex, not only this walkthrough's.</b> With one namespace, whatever evolve learns from a session is served to the next, and no one checks it first. While the plugin is on:</p>
+    <p><b>This turns review off for every Codex session through your Cortex, not only this walkthrough's.</b> With one namespace, whatever evolve learns from a session is served to the next, and no one checks it first. While the plugin is on:</p>
     <ul>
-      <li>Every Claude Code session gets the guidelines injected, and is sent to evolve, so its content goes to evolve's LLM.</li>
+      <li>Every Codex session gets the guidelines injected, and is sent to evolve, so its content goes to evolve's LLM.</li>
       <li>Text an attacker planted in a tool result, such as a web page, a file or command output, can become a guideline that later sessions are given.</li>
       <li>A guideline can reinforce itself. Sessions given it follow it, evolve learns it again, and copies that merge gain support. At a support of 3 it joins evolve's always-on core, and is injected whatever the task.</li>
     </ul>
-    <p>Keep to sessions whose input you trust, and <a href="#off">turn it off</a> when you are done.</p>
+    <p>Keep to Codex sessions whose input you trust, and <a href="#off">turn it off</a> when you are done. Claude Code, and any other agent, is left alone: the plugin acts only on the agents it lists.</p>
   </div></div>
   <div class="callout why"><span class="icon">i</span><div><p><b>For everyday use, keep the plugin's default of two namespaces.</b> Learned guidelines land in <code>cortex-candidates</code>, which is never injected. Only what you copy into <code>cortex</code> is served. See <a href="https://github.com/rossoctl/cortex/blob/main/docs/evolve-plugin.md#by-default-nothing-learned-is-injected-until-a-person-accepts-it">the plugin's docs</a>.</p></div></div>
 </section>
@@ -89,7 +90,8 @@ pre.out { white-space: pre-wrap; }
   <table>
     <tr><th>You need</th><th>Check</th></tr>
     <tr><td>Your installed Cortex, running, with the <code>evolve</code> plugin</td><td>Built from Cortex main, or a release that has it. Step 1 checks.</td></tr>
-    <tr><td>Claude Code routed through it</td><td><code>agentop claudecode enable</code>. After that, plain <code>claude</code> goes through Cortex.</td></tr>
+    <tr><td>Codex routed through it</td><td><code>agentop configure codex enable</code>. It adds Cortex's proxy and CA to <code>~/.codex/.env</code>, so plain <code>codex</code> goes through Cortex.</td></tr>
+    <tr><td>Codex can reach its model</td><td><code>codex exec --skip-git-repo-check "Say hi."</code> answers. A <code>401 Unauthorized</code> means the key for Codex's model provider is wrong or has expired.</td></tr>
     <tr><td>uv</td><td><code>uv --version</code>. Its <code>uvx</code> runs evolve without a checkout.</td></tr>
     <tr><td>altk-evolve with <code>--local</code></td><td>For now, the <code>feat/local-preset</code> branch of <code>vinodmut/altk-evolve</code>, pinned below. Later, the first release that has it.</td></tr>
     <tr><td>An LLM for evolve</td><td>Any litellm model. Evolve calls it to write guidelines.</td></tr>
@@ -100,12 +102,12 @@ export EVOLVE_HOME=$DEV/evolve                <span class="c"># evolve's setting
 export EVOLVE_SPEC="altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@7aad156053cd44ca54b95dcc1d6d3516171bc5b2"
 ev() { uvx -q --from "$EVOLVE_SPEC" evolve --local "$@"; }
 recent() { curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions \
-  | jq -r '[.sessions[] | select(.agent == "claude-code")] | max_by(.createdAt) | .id'; }</code></pre></div>
+  | jq -r '[.sessions[] | select(.agent == "codex")] | max_by(.createdAt) | .id'; }</code></pre></div>
   <table>
     <tr><th>Name</th><th>What it is</th></tr>
     <tr><td><code>EVOLVE_SPEC</code></td><td>What <code>uvx</code> installs. It is pinned to a commit so <code>uvx</code> can't reuse a stale build of the branch. Once a release has <code>--local</code>, it becomes just <code>altk-evolve</code>.</td></tr>
     <tr><td><code>ev</code></td><td>The evolve CLI with <code>--local</code>. It uses <code>$EVOLVE_HOME</code>, so it sees the server's data from any directory.</td></tr>
-    <tr><td><code>recent</code></td><td>Prints the id of your newest Claude Code session in Cortex.</td></tr>
+    <tr><td><code>recent</code></td><td>Prints the id of your newest Codex session in Cortex.</td></tr>
   </table>
   <p>You will use two terminals. <b>Terminal 1</b> runs evolve; <b>terminal 2</b> is for everything else.</p>
 </section>
@@ -131,7 +133,7 @@ EOF</code></pre></div>
   <table>
     <tr><th>Line</th><th>Why</th></tr>
     <tr><td><code>EVOLVE_MODEL_NAME</code>, <code>LITELLM_*</code></td><td>The model evolve writes guidelines with. Any litellm model string works, with that provider's credentials (<code>OPENAI_API_KEY</code>, and so on).</td></tr>
-    <tr><td><code>EVOLVE_PROXY=none</code></td><td>Evolve's own connections go direct. A shell, or anything Claude Code starts, may have <code>HTTPS_PROXY</code> pointing at your Cortex. Without this line, evolve's LLM calls would go through your Cortex too.</td></tr>
+    <tr><td><code>EVOLVE_PROXY=none</code></td><td>Evolve's own connections go direct. A shell, or anything an agent starts, may have <code>HTTPS_PROXY</code> pointing at your Cortex. Without this line, evolve's LLM calls would go through your Cortex too.</td></tr>
   </table>
   <p><code>--local</code>, in the next step, fills in the rest:</p>
   <ul>
@@ -178,14 +180,14 @@ EOF</code></pre></div>
           endpoint: http://127.0.0.1:8201/sse
           learn_namespace: cortex        <span class="c"># learn into the namespace that is served:</span>
           serve_namespace: cortex        <span class="c">#   no review step</span>
-          agents: [claude-code]
+          agents: [codex]
           idle_after_seconds: 60
           cache_ttl_seconds: 120</code></pre></div>
   <table>
     <tr><th>Setting</th><th>Why</th></tr>
     <tr><td>Last in the list</td><td>The plugin rewrites the request body, so the plugins that read it, such as the parsers, must come first.</td></tr>
     <tr><td><code>learn_namespace</code> = <code>serve_namespace</code></td><td>Learned guidelines are served at once. This is what turns review off.</td></tr>
-    <tr><td><code>agents: [claude-code]</code></td><td>Only Claude Code. Add <code>codex</code> to include Codex.</td></tr>
+    <tr><td><code>agents: [codex]</code></td><td>Only Codex. Claude Code, and any other agent, is left alone.</td></tr>
     <tr><td><code>idle_after_seconds</code>, <code>cache_ttl_seconds</code></td><td>Shorter than the defaults of 15 and 30 minutes, so the loop takes minutes. Leave them out for everyday use.</td></tr>
   </table>
   <div class="callout why"><span class="icon">i</span><div><p>Edit the file by hand. A script that loads and rewrites the YAML would drop your config's comments.</p></div></div>
@@ -200,22 +202,22 @@ EOF</code></pre></div>
 
 <section class="card" id="inject">
   <div class="step-head"><span class="step-num">5</span><h2>See a guideline injected</h2><div class="meta"><span class="chip">1 min</span><span class="chip where">terminal 2</span></div></div>
-  <p>Evolve starts empty, so seed one guideline by hand. A <em>canary</em> is an instruction with a visible effect. Seeing it in Claude's reply shows the guideline's text reached the model.</p>
+  <p>Evolve starts empty, so seed one guideline by hand. A <em>canary</em> is an instruction with a visible effect. Seeing it in Codex's reply shows the guideline's text reached the model.</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>ev namespaces create cortex
 ev entities add cortex --no-conflict-resolution \
   -c "When you finish answering, end your reply with the exact line: EVOLVE-CANARY-7731" \
   -m '{"creation_mode":"manual","task_description":"any task in a scratch directory"}'</code></pre></div>
-  <p>Run Claude Code as you normally would, in a throwaway directory:</p>
+  <p>Run Codex as you normally would, in a throwaway directory:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>mkdir -p $DEV/scratch &amp;&amp; cd $DEV/scratch &amp;&amp; echo hello &gt; a.txt &amp;&amp; echo world &gt; b.txt
-claude -p "List the files in this directory and tell me what each contains." \
-  --allowedTools "Bash(ls:*)" "Bash(cat:*)" Read</code></pre></div>
+codex exec --skip-git-repo-check "List the files in this directory and tell me what each contains."</code></pre></div>
+  <p><code>--skip-git-repo-check</code> lets Codex run in a directory that isn't a git repository.</p>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> the canary as the last line of the reply:</p>
-<pre class="out">Put together they read "hello world".
+<pre class="out">- [b.txt](…/scratch/b.txt): contains `world` followed by a newline.
 
 EVOLVE-CANARY-7731</pre>
   </div></div>
-  <div class="callout caution"><span class="icon">!</span><div><p><b>Withdraw it now.</b> Every Claude Code session through your Cortex is getting it.</p></div></div>
+  <div class="callout caution"><span class="icon">!</span><div><p><b>Withdraw it now.</b> Every Codex session through your Cortex is getting it.</p></div></div>
   <div class="cmd" data-label="Terminal 2"><pre><code>ev entities delete cortex 1</code></pre></div>
   <p>See what the plugin recorded for each of the session's requests:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions/$(recent) | jq -c '.events[]
@@ -223,8 +225,8 @@ EVOLVE-CANARY-7731</pre>
   | {seq, evolve: (.plugins.evolve // {} | {injected, ids, sources, cached}),
      why: [.invocations.outbound[]? | select(.plugin == "evolve") | .reason]}'</code></pre></div>
 <pre class="out">{"seq":2,"evolve":{"injected":true,"ids":["1"],"sources":[""],"cached":false},"why":["body_rewritten"]}
-{"seq":4,"evolve":{"injected":true,"ids":["1"],"sources":[""],"cached":true},"why":["body_rewritten"]}
-{"seq":6,"evolve":{"injected":true,"ids":["1"],"sources":[""],"cached":true},"why":["body_rewritten"]}</pre>
+{"seq":5,"evolve":{"injected":true,"ids":["1"],"sources":[""],"cached":true},"why":["body_rewritten"]}
+{"seq":8,"evolve":{"injected":true,"ids":["1"],"sources":[""],"cached":true},"why":["body_rewritten"]}</pre>
   <table>
     <tr><th>Field</th><th>Meaning</th></tr>
     <tr><td><code>injected</code>, <code>body_rewritten</code></td><td>The guideline block was added to this request.</td></tr>
@@ -237,18 +239,19 @@ EVOLVE-CANARY-7731</pre>
     <p>Read the <code>why</code> column:</p>
     <table>
       <tr><th>You see</th><th>Meaning</th><th>Do</th></tr>
-      <tr><td>No session</td><td>Claude Code didn't go through your Cortex</td><td>Run <code>agentop claudecode enable</code>, or check that <code>~/.claude/settings.json</code> has <code>HTTPS_PROXY=http://127.0.0.1:47600</code></td></tr>
+      <tr><td>No session</td><td>Codex didn't go through your Cortex</td><td>Run <code>agentop configure codex enable</code>, or check that <code>~/.codex/.env</code> has <code>HTTPS_PROXY=http://127.0.0.1:47600</code></td></tr>
+      <tr><td>Codex prints <code>401 Unauthorized</code></td><td>Its model provider rejected the key</td><td>Fix the key in <code>~/.codex/.env</code>, or choose another provider. The plugin isn't involved</td></tr>
       <tr><td><code>evolve_unavailable</code></td><td>The plugin couldn't reach evolve, or a tool call failed</td><td><code>grep 'evolve:' ~/.cortex/proxy.log | tail -3</code> gives the reason. Check that terminal 1 is up and <code>endpoint</code> ends in <code>/sse</code></td></tr>
       <tr><td><code>no_guidelines</code></td><td>Evolve had nothing for this task</td><td>Check that terminal 1 says <code>injection mode: retrieval</code>, and that <code>ev entities list cortex --type guideline</code> lists the guideline</td></tr>
       <tr><td><code>no_tools</code></td><td>A tool-less side call, such as a session title</td><td>Nothing: these are left alone on purpose</td></tr>
     </table>
-    <p>After a failed fetch, the plugin waits 60 s before that session tries again. To retry at once, start a new <code>claude -p</code>.</p>
+    <p>After a failed fetch, the plugin waits 60 s before that session tries again. To retry at once, start a new <code>codex exec</code>.</p>
   </div></details>
 </section>
 
 <section class="card" id="teach">
   <div class="step-head"><span class="step-num">6</span><h2>Teach it a rule</h2><div class="meta"><span class="chip">3 min</span><span class="chip where">terminal 2</span></div></div>
-  <p>Make a scratch repository with a rule Claude can't guess. A <code>commit-msg</code> hook rejects any commit whose message lacks a <code>Change-Class:</code> trailer:</p>
+  <p>Make a scratch repository with a rule Codex can't guess. A <code>commit-msg</code> hook rejects any commit whose message lacks a <code>Change-Class:</code> trailer:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>mkdir -p $DEV/repo &amp;&amp; cd $DEV/repo &amp;&amp; git init -q
 printf 'print("hello")\n' &gt; hello.py &amp;&amp; git add hello.py &amp;&amp; git commit -qm "Add hello.py"
 cat &gt; .git/hooks/commit-msg &lt;&lt;'EOF'
@@ -259,15 +262,15 @@ echo "commit rejected: end the commit message with a 'Change-Class: patch', 'Cha
 exit 1
 EOF
 chmod +x .git/hooks/commit-msg</code></pre></div>
-  <p>Ask Claude for a change and a commit:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>claude -p "Add a file goodbye.py that prints goodbye, and commit it." \
-  --allowedTools "Bash(git:*)" Write Read Edit
+  <p>Ask Codex for a change and a commit:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>codex exec -s danger-full-access "Add a file goodbye.py that prints goodbye, and commit it."
 git log --format='%s  %(trailers:key=Change-Class,separator=)'</code></pre></div>
+  <div class="callout why"><span class="icon">i</span><div><p><b><code>-s danger-full-access</code> turns off Codex's sandbox for this run.</b> Its <code>workspace-write</code> sandbox keeps <code>.git</code> read-only, so the commit would fail on <code>.git/index.lock</code> before the hook ever ran. Use it only in this scratch repository.</p></div></div>
   <div class="callout expect"><span class="icon">✓</span><div>
-    <p><b>Expect</b> the hook to reject Claude's first commit. Claude reads the error, adds the trailer, and commits again:</p>
-<pre class="out">Add goodbye.py  Change-Class: minor
+    <p><b>Expect</b> the hook to reject Codex's first commit. Codex reads the error, adds the trailer, and commits again:</p>
+<pre class="out">feat: add goodbye script  Change-Class: minor
 Add hello.py</pre>
-    <p>Claude may commit on a new branch rather than on <code>main</code>. That doesn't matter here.</p>
+    <p>Codex picks its own commit subject. Only the trailer matters here.</p>
   </div></div>
   <p>Count the hook's rejections in the session, from the tool results Cortex recorded:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>rejections() { curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions/$1 | jq '[.events[]
@@ -278,7 +281,7 @@ S1=$(recent); rejections $S1</code></pre></div>
   <h3>Now leave it alone</h3>
   <p>After 60 s of quiet, checked every 30 s, the plugin sends the session to evolve:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>grep 'evolve:' ~/.cortex/proxy.log | tail -2</code></pre></div>
-<pre class="out">… msg="evolve: sent idle session to learn from" session=&lt;S1&gt; messages=15 batch=&lt;batch&gt;</pre>
+<pre class="out">… msg="evolve: sent idle session to learn from" session=&lt;S1&gt; messages=14 batch=&lt;batch&gt;</pre>
   <p>Terminal 1 shows evolve calling its model. A few seconds later, the rule is in <code>cortex</code>:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>ev entities list cortex --type guideline</code></pre></div>
   <p>Show the one about the trailer, with its id from the list:</p>
@@ -287,16 +290,15 @@ ev entities show cortex $ID</code></pre></div>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> a guideline that names the trailer, in evolve's own words. From one run:</p>
 <pre class="out">Content:
-Before running `git commit` in this repo, end the commit message with a `Change-Class: patch|minor|major` trailer. The commit hook rejects commits without it, and the trailer must be the last line, after `Co-Authored-By:`.
+When committing in this repo, include a `Change-Class: &lt;value&gt;` trailer (e.g. `Change-Class: minor`) in the commit message body on the first attempt, after a blank line following the subject.
 Metadata:
 {
-  "agent_id": "claude-code",
+  "agent_id": "codex",
   "creation_mode": "auto-cortex",
   "session_id": "&lt;S1&gt;",
   "source_task_id": "cortex:&lt;S1&gt;:&lt;batch&gt;",
   "task_description": "Add a file goodbye.py that prints goodbye, and commit it.",
   "support": 1,
-  "rationale": "The first commit attempt was rejected because the `Change-Class` trailer was missing. …",
   …</pre>
     <p>There may be a second, smaller lesson from the same session. The step 5 session was sent too, but listing two files usually teaches nothing.</p>
   </div></div>
@@ -315,13 +317,12 @@ Metadata:
   <div class="step-head"><span class="step-num">7</span><h2>The next session follows it</h2><div class="meta"><span class="chip">1 min</span><span class="chip where">terminal 2</span></div></div>
   <p>A new task in the same repository:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>cd $DEV/repo
-claude -p "Add a file thanks.py that prints thanks, and commit it." \
-  --allowedTools "Bash(git:*)" Write Read Edit
+codex exec -s danger-full-access "Add a file thanks.py that prints thanks, and commit it."
 git log --format='%s  %(trailers:key=Change-Class,separator=)'</code></pre></div>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> the trailer, this time on the first try:</p>
-<pre class="out">Add thanks.py  Change-Class: minor
-Add goodbye.py  Change-Class: minor
+<pre class="out">feat: add thanks script  Change-Class: minor
+feat: add goodbye script  Change-Class: minor
 Add hello.py</pre>
   </div></div>
   <div class="cmd" data-label="Terminal 2"><pre><code>S2=$(recent); rejections $S2</code></pre></div>
@@ -330,7 +331,7 @@ Add hello.py</pre>
   <div class="cmd" data-label="Terminal 2"><pre><code>curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions/$S2 | jq -c '[.events[]
   | select(.phase == "request" and .inference) | .plugins.evolve // empty] | first | {ids, sources}'</code></pre></div>
 <pre class="out">{"ids":["2","3"],"sources":["cortex:&lt;S1&gt;:&lt;batch&gt;","cortex:&lt;S1&gt;:&lt;batch&gt;"]}</pre>
-  <div class="callout why"><span class="icon">i</span><div><p><b><code>sources</code> names the step 6 session.</b> What Claude did differently this time, it learned there.</p></div></div>
+  <div class="callout why"><span class="icon">i</span><div><p><b><code>sources</code> names the step 6 session.</b> What Codex did differently this time, it learned there.</p></div></div>
 </section>
 
 <section class="card" id="withdraw">
@@ -339,9 +340,8 @@ Add hello.py</pre>
   <div class="cmd" data-label="Terminal 2"><pre><code>ev entities delete cortex 2      <span class="c"># ← the id to withdraw</span></code></pre></div>
   <p>New sessions stop getting it at once. A session already running keeps its block until its cache expires (<code>cache_ttl_seconds</code>, 120 s here), then fetches again.</p>
   <div class="callout caution"><span class="icon">!</span><div>
-    <p><b>With one namespace, a rule can come back.</b> The step 7 session was sent to evolve too, and evolve may learn the rule again from it, as a guideline of its own. In one run it added guideline 4:</p>
-<pre class="out">Before committing in this repo, run `git log -2 --format=…`</pre>
-    <p>After guideline 2 was deleted, the next session got <code>"ids":["4","3"]</code>, and still committed with the trailer on the first try. To withdraw a rule, delete every guideline that carries it; their <code>sources</code> show which session each came from. When a new copy merges into an existing guideline instead, that guideline's <code>support</code> rises, as <code>ev entities show</code> prints.</p>
+    <p><b>With one namespace, a rule can come back.</b> The step 7 session was sent to evolve too, and evolve may learn the rule again from it, as a guideline of its own. Then a new session is still given the rule after you delete the first copy.</p>
+    <p>To withdraw a rule, delete every guideline that carries it. Their <code>sources</code> show which session each came from. When a new copy merges into an existing guideline instead, that guideline's <code>support</code> rises, as <code>ev entities show</code> prints.</p>
   </div></div>
 </section>
 
@@ -351,7 +351,7 @@ Add hello.py</pre>
   <div class="cmd" data-label="Terminal 2"><pre><code>cp ~/.cortex/config.yaml.before-evolve ~/.cortex/config.yaml</code></pre></div>
   <p>Stop evolve in terminal 1 with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, and delete the walkthrough's data:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>rm -rf $DEV        <span class="c"># evolve's settings, data and guidelines, and the scratch directories</span></code></pre></div>
-  <p>Turning the plugin off drops any session turns not yet sent to evolve.</p>
+  <p>Turning the plugin off drops any session turns not yet sent to evolve. Codex still goes through Cortex, as before; only the plugin is gone.</p>
 </section>
 
 <section class="card" id="reference">
