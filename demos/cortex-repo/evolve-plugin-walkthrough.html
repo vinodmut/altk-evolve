@@ -20,6 +20,12 @@ table.steps td:last-child { white-space: nowrap; color: var(--muted); }
 .callout ul { margin: 8px 0 0; padding-left: 20px; }
 .callout li { color: var(--ink); margin: 3px 0; }
 pre.out { white-space: pre-wrap; }
+.cmd.prompt { background: var(--accent-soft); box-shadow: none; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.cmd.prompt .bar { background: transparent; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+.cmd.prompt .label { color: var(--accent); }
+.cmd.prompt button { color: var(--accent); background: var(--card); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.cmd.prompt pre code { color: var(--ink); font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif; white-space: pre-wrap; }
+p.or { margin: 16px 0 4px; font-weight: 600; color: var(--ink); }
 </style>
 </head>
 <body>
@@ -49,7 +55,8 @@ pre.out { white-space: pre-wrap; }
   <li><a href="#teach"><span class="num">6</span>Teach it a rule</a></li>
   <li><a href="#follow"><span class="num">7</span>The next session follows it</a></li>
   <li><a href="#withdraw"><span class="num">8</span>Withdraw a guideline</a></li>
-  <li class="extra"><a href="#off"><span class="num">×</span>Turning it off</a></li>
+  <li class="extra"><a href="#again"><span class="num">↻</span>Running it again</a></li>
+  <li><a href="#off"><span class="num">×</span>Turning it off</a></li>
   <li><a href="#reference"><span class="num">≡</span>Reference</a></li>
 </ol></nav>
 
@@ -110,6 +117,7 @@ recent() { curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions \
     <tr><td><code>recent</code></td><td>Prints the id of your newest Codex session in Cortex.</td></tr>
   </table>
   <p>You will use two terminals. <b>Terminal 1</b> runs evolve; <b>terminal 2</b> is for everything else.</p>
+  <p>Each Codex task comes two ways: a <code>codex exec</code> command that runs it in one go, or a prompt to paste into Codex run interactively. Both have a Copy button.</p>
 </section>
 
 <section class="card" id="plugin">
@@ -207,10 +215,16 @@ EOF</code></pre></div>
 ev entities add cortex --no-conflict-resolution \
   -c "When you finish answering, end your reply with the exact line: EVOLVE-CANARY-7731" \
   -m '{"creation_mode":"manual","task_description":"any task in a scratch directory"}'</code></pre></div>
-  <p>Run Codex as you normally would, in a throwaway directory:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>mkdir -p $DEV/scratch &amp;&amp; cd $DEV/scratch &amp;&amp; echo hello &gt; a.txt &amp;&amp; echo world &gt; b.txt
-codex exec --skip-git-repo-check "List the files in this directory and tell me what each contains."</code></pre></div>
+  <p>Run Codex as you normally would, in a throwaway directory. Make it, fresh even after an earlier run:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>rm -rf "${DEV:?}/scratch"
+mkdir -p $DEV/scratch &amp;&amp; cd $DEV/scratch &amp;&amp; echo hello &gt; a.txt &amp;&amp; echo world &gt; b.txt</code></pre></div>
+  <p>Then run the task in one go:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>codex exec --skip-git-repo-check "List the files in this directory and tell me what each contains."</code></pre></div>
   <p><code>--skip-git-repo-check</code> lets Codex run in a directory that isn't a git repository.</p>
+  <p class="or">Or interactively: start Codex there, paste the prompt, and quit with <span class="kbd">Ctrl</span>-<span class="kbd">C</span> twice once it has answered.</p>
+  <div class="cmd" data-label="Terminal 2 · interactive"><pre><code>codex</code></pre></div>
+  <div class="cmd prompt" data-label="Prompt · paste into Codex"><pre><code>List the files in this directory and tell me what each contains.</code></pre></div>
+  <p>If Codex asks whether to trust the directory, say yes.</p>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> the canary as the last line of the reply:</p>
 <pre class="out">- [b.txt](…/scratch/b.txt): contains `world` followed by a newline.
@@ -251,8 +265,10 @@ EVOLVE-CANARY-7731</pre>
 
 <section class="card" id="teach">
   <div class="step-head"><span class="step-num">6</span><h2>Teach it a rule</h2><div class="meta"><span class="chip">3 min</span><span class="chip where">terminal 2</span></div></div>
-  <p>Make a scratch repository with a rule Codex can't guess. A <code>commit-msg</code> hook rejects any commit whose message lacks a <code>Change-Class:</code> trailer:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>mkdir -p $DEV/repo &amp;&amp; cd $DEV/repo &amp;&amp; git init -q
+  <div class="callout caution"><span class="icon">!</span><div><p><b>Ran this walkthrough before?</b> The rule it learned is still in <code>cortex</code>, so Codex would follow it, and nothing would be rejected. Reset evolve's data first: see <a href="#again">Running it again</a>.</p></div></div>
+  <p>Make a scratch repository with a rule Codex can't guess. A <code>commit-msg</code> hook rejects any commit whose message lacks a <code>Change-Class:</code> trailer. The first line removes the repository an earlier run left, so you always start fresh:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>rm -rf "${DEV:?}/repo"
+mkdir -p $DEV/repo &amp;&amp; cd $DEV/repo &amp;&amp; git init -q
 printf 'print("hello")\n' &gt; hello.py &amp;&amp; git add hello.py &amp;&amp; git commit -qm "Add hello.py"
 cat &gt; .git/hooks/commit-msg &lt;&lt;'EOF'
 #!/bin/sh
@@ -262,10 +278,14 @@ echo "commit rejected: end the commit message with a 'Change-Class: patch', 'Cha
 exit 1
 EOF
 chmod +x .git/hooks/commit-msg</code></pre></div>
-  <p>Ask Codex for a change and a commit:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>codex exec -s danger-full-access "Add a file goodbye.py that prints goodbye, and commit it."
-git log --format='%s  %(trailers:key=Change-Class,separator=)'</code></pre></div>
+  <p>Ask Codex for a change and a commit, in one go:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>codex exec -s danger-full-access "Add a file goodbye.py that prints goodbye, and commit it."</code></pre></div>
+  <p class="or">Or interactively: start Codex in the repository, paste the prompt, and quit with <span class="kbd">Ctrl</span>-<span class="kbd">C</span> twice once it has committed.</p>
+  <div class="cmd" data-label="Terminal 2 · interactive"><pre><code>codex -s danger-full-access</code></pre></div>
+  <div class="cmd prompt" data-label="Prompt · paste into Codex"><pre><code>Add a file goodbye.py that prints goodbye, and commit it.</code></pre></div>
   <div class="callout why"><span class="icon">i</span><div><p><b><code>-s danger-full-access</code> turns off Codex's sandbox for this run.</b> Its <code>workspace-write</code> sandbox keeps <code>.git</code> read-only, so the commit would fail on <code>.git/index.lock</code> before the hook ever ran. Use it only in this scratch repository.</p></div></div>
+  <p>Then look at the log:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>git log --format='%s  %(trailers:key=Change-Class,separator=)'</code></pre></div>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> the hook to reject Codex's first commit. Codex reads the error, adds the trailer, and commits again:</p>
 <pre class="out">feat: add goodbye script  Change-Class: minor
@@ -315,10 +335,14 @@ Metadata:
 
 <section class="card" id="follow">
   <div class="step-head"><span class="step-num">7</span><h2>The next session follows it</h2><div class="meta"><span class="chip">1 min</span><span class="chip where">terminal 2</span></div></div>
-  <p>A new task in the same repository:</p>
+  <p>A new task in the same repository, in one go:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>cd $DEV/repo
-codex exec -s danger-full-access "Add a file thanks.py that prints thanks, and commit it."
-git log --format='%s  %(trailers:key=Change-Class,separator=)'</code></pre></div>
+codex exec -s danger-full-access "Add a file thanks.py that prints thanks, and commit it."</code></pre></div>
+  <p class="or">Or interactively, in a new Codex session: the plugin fetches guidelines once per session, when it starts. Quit with <span class="kbd">Ctrl</span>-<span class="kbd">C</span> twice once it has committed.</p>
+  <div class="cmd" data-label="Terminal 2 · interactive"><pre><code>cd $DEV/repo &amp;&amp; codex -s danger-full-access</code></pre></div>
+  <div class="cmd prompt" data-label="Prompt · paste into Codex"><pre><code>Add a file thanks.py that prints thanks, and commit it.</code></pre></div>
+  <p>Then look at the log:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>git log --format='%s  %(trailers:key=Change-Class,separator=)'</code></pre></div>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> the trailer, this time on the first try:</p>
 <pre class="out">feat: add thanks script  Change-Class: minor
@@ -343,6 +367,14 @@ Add hello.py</pre>
     <p><b>With one namespace, a rule can come back.</b> The step 7 session was sent to evolve too, and evolve may learn the rule again from it, as a guideline of its own. Then a new session is still given the rule after you delete the first copy.</p>
     <p>To withdraw a rule, delete every guideline that carries it. Their <code>sources</code> show which session each came from. When a new copy merges into an existing guideline instead, that guideline's <code>support</code> rises, as <code>ev entities show</code> prints.</p>
   </div></div>
+</section>
+
+<section class="card" id="again">
+  <h2>Running it again</h2>
+  <p>With one namespace, what the last run learned is still served. Step 6's session would get the rule, and Codex would commit right the first time. So start from empty data: stop evolve in terminal 1 with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, then:</p>
+  <div class="cmd" data-label="Terminal 1"><pre><code>rm -rf "${EVOLVE_HOME:?}/data" "${EVOLVE_HOME:?}/evolve.sqlite.db"    <span class="c"># the guidelines; config.env stays</span>
+uvx --from "$EVOLVE_SPEC" evolve-mcp --local --transport sse --port 8201</code></pre></div>
+  <p>Then go on from <a href="#inject">step 5</a>. Guideline ids start at 1 again, so the canary is <code>1</code>, as the page expects, and step 6 makes a fresh repository itself.</p>
 </section>
 
 <section class="card" id="off">
