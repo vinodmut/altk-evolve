@@ -10,8 +10,18 @@ document.querySelectorAll(".cmd").forEach((block) => {
   button.type = "button";
   button.textContent = "Copy";
   button.addEventListener("click", async () => {
-    // Comment lines are for the reader; copying them is harmless in a shell, so keep the text exact.
-    await navigator.clipboard.writeText(code.textContent.replace(/\n$/, ""));
+    // Comments are for the reader, so leave them out of the copy. zsh, the macOS default, doesn't
+    // take "#" as a comment at its prompt unless interactivecomments is set: a pasted comment
+    // becomes arguments, and an apostrophe in one opens a quote.
+    const copy = code.cloneNode(true);
+    copy.querySelectorAll(".c").forEach((comment) => comment.remove());
+    const lines = code.textContent.replace(/\n$/, "").split("\n");
+    const kept = copy.textContent.replace(/\n$/, "").split("\n");
+    const text = kept
+      .map((line) => line.trimEnd())
+      .filter((line, i) => line !== "" || lines[i].trim() === "")
+      .join("\n");
+    await navigator.clipboard.writeText(text);
     button.textContent = "Copied ✓";
     setTimeout(() => (button.textContent = "Copy"), 1400);
   });

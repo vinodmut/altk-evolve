@@ -107,12 +107,13 @@ p.or { margin: 16px 0 4px; font-weight: 600; color: var(--ink); }
   <div class="cmd" data-label="Once"><pre><code>uv tool install "altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@044cd98100c6b9eb4c7461fcb3a71e55b645e318"</code></pre></div>
   <p>This puts <code>evolve</code> and <code>evolve-mcp</code> in <code>~/.local/bin</code>. It is pinned to the head of #509's branch, so a later push to the branch can't change what you run. If <code>evolve --help</code> then says <code>command not found</code>, run <code>uv tool update-shell</code> and open a new terminal. Once a release has #509, <code>uv tool uninstall altk-evolve-core</code>, then <code>uv tool install altk-evolve</code>: both provide the <code>evolve</code> command, so the second can't install beside the first.</p>
   <p>Set these in <b>each</b> terminal:</p>
-  <div class="cmd" data-label="Both terminals"><pre><code>export DEV=/tmp/cortex-evolve                 <span class="c"># scratch space for this walkthrough</span>
-export EVOLVE_HOME=$DEV/evolve                <span class="c"># evolve's settings and data</span>
+  <div class="cmd" data-label="Both terminals"><pre><code>export DEV=/tmp/cortex-evolve
+export EVOLVE_HOME=$DEV/evolve
 recent() { curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions \
   | jq -r '[.sessions[] | select(.agent == "codex")] | max_by(.createdAt) | .id'; }</code></pre></div>
   <table>
     <tr><th>Name</th><th>What it is</th></tr>
+    <tr><td><code>DEV</code></td><td>Scratch space for this walkthrough: evolve's home, and the directories Codex works in. Deleting it removes everything the walkthrough made.</td></tr>
     <tr><td><code>EVOLVE_HOME</code></td><td>Evolve's home. Setting it turns on evolve's local mode (<code>--local</code>), so every <code>evolve</code> command, the server included, reads <code>$EVOLVE_HOME/config.env</code> and the data under <code>$EVOLVE_HOME</code>, from any directory. This walkthrough uses its own home, in place of the default <code>~/.evolve</code>, so it can start from empty and leaves other evolve data alone.</td></tr>
     <tr><td><code>recent</code></td><td>Prints the id of your newest Codex session in Cortex.</td></tr>
   </table>
@@ -307,8 +308,8 @@ S1=$(recent); rejections $S1</code></pre></div>
   <p class="or">Or watch them arrive, from a third terminal with the variables set:</p>
   <div class="cmd" data-label="Terminal 3 · optional"><pre><code>watch -d -n 5 'COLUMNS=160 evolve entities list cortex --type guideline'</code></pre></div>
   <p><code>-d</code> highlights what changed since the last refresh, and <code>COLUMNS=160</code> shows more of each guideline. Stop it with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>. macOS doesn't come with <code>watch</code>: <code>brew install watch</code>.</p>
-  <p>Show the one about the trailer, with its id from the list:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>ID=2            <span class="c"># ← the trailer guideline's id, from the list</span>
+  <p>Show the one about the trailer. Set <code>ID</code> to its id, from the list:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>ID=2
 evolve entities show cortex $ID</code></pre></div>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> a guideline that names the trailer, in evolve's own words. From one run:</p>
@@ -380,7 +381,8 @@ Guidelines learned from earlier sessions on this machine. Apply them when they a
 <section class="card" id="withdraw">
   <div class="step-head"><span class="step-num">8</span><h2>Withdraw a guideline</h2><div class="meta"><span class="chip">1 min</span><span class="chip where">terminal 2</span></div></div>
   <div class="cmd" data-label="Terminal 2"><pre><code>evolve entities list cortex --type guideline</code></pre></div>
-  <div class="cmd" data-label="Terminal 2"><pre><code>evolve entities delete cortex 2      <span class="c"># ← the id to withdraw</span></code></pre></div>
+  <p>Delete the one to withdraw, putting its id from the list in place of <code>2</code>:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>evolve entities delete cortex 2</code></pre></div>
   <p>New sessions stop getting it at once. A session already running keeps its block until its cache expires (<code>cache_ttl_seconds</code>, 120 s here), then fetches again.</p>
   <div class="callout caution"><span class="icon">!</span><div>
     <p><b>With one namespace, a rule can come back.</b> The step 7 session was sent to evolve too, and evolve may learn the rule again from it, as a guideline of its own. Then a new session is still given the rule after you delete the first copy.</p>
@@ -390,8 +392,8 @@ Guidelines learned from earlier sessions on this machine. Apply them when they a
 
 <section class="card" id="again">
   <h2>Running it again</h2>
-  <p>With one namespace, what the last run learned is still served. Step 6's session would get the rule, and Codex would commit right the first time. So start from empty data: stop evolve in terminal 1 with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, then:</p>
-  <div class="cmd" data-label="Terminal 1"><pre><code>rm -rf "${EVOLVE_HOME:?}/data" "${EVOLVE_HOME:?}/evolve.sqlite.db"    <span class="c"># the guidelines; config.env stays</span>
+  <p>With one namespace, what the last run learned is still served. Step 6's session would get the rule, and Codex would commit right the first time. So start from empty data: stop evolve in terminal 1 with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, delete the guidelines, and start it again. Your settings in <code>config.env</code> stay.</p>
+  <div class="cmd" data-label="Terminal 1"><pre><code>rm -rf "${EVOLVE_HOME:?}/data" "${EVOLVE_HOME:?}/evolve.sqlite.db"
 evolve serve --transport sse --port 8201</code></pre></div>
   <p>Then go on from <a href="#inject">step 5</a>. Guideline ids start at 1 again, so the canary is <code>1</code>, as the page expects, and step 6 makes a fresh repository itself.</p>
 </section>
@@ -400,9 +402,10 @@ evolve serve --transport sse --port 8201</code></pre></div>
   <h2>Turning it off</h2>
   <p>Remove the <code>evolve</code> entry from <code>~/.cortex/config.yaml</code>, and Cortex reloads it. If you have changed nothing else since step 4, you can put back the copy instead:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>cp ~/.cortex/config.yaml.before-evolve ~/.cortex/config.yaml</code></pre></div>
-  <p>Stop evolve in terminal 1 with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, and delete the walkthrough's data:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>rm -rf $DEV        <span class="c"># evolve's settings, data and guidelines, and the scratch directories</span>
-uv tool uninstall altk-evolve-core    <span class="c"># evolve itself, unless you keep it for other work</span></code></pre></div>
+  <p>Stop evolve in terminal 1 with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, and delete everything the walkthrough made: evolve's settings, data and guidelines, and the scratch directories.</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>rm -rf "${DEV:?}"</code></pre></div>
+  <p>Unless you keep evolve for other work, uninstall it too:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>uv tool uninstall altk-evolve-core</code></pre></div>
   <p>Turning the plugin off drops any session turns not yet sent to evolve. Codex still goes through Cortex, as before; only the plugin is gone.</p>
 </section>
 
