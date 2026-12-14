@@ -100,20 +100,21 @@ p.or { margin: 16px 0 4px; font-weight: 600; color: var(--ink); }
     <tr><td>Codex routed through it</td><td><code>agentop configure codex enable</code>. It adds Cortex's proxy and CA to <code>~/.codex/.env</code>, so plain <code>codex</code> goes through Cortex.</td></tr>
     <tr><td>Codex can reach its model</td><td><code>codex exec --skip-git-repo-check "Say hi."</code> answers. A <code>401 Unauthorized</code> means the key for Codex's model provider is wrong or has expired.</td></tr>
     <tr><td>uv</td><td><code>uv --version</code>. Its <code>uvx</code> runs evolve without a checkout.</td></tr>
-    <tr><td>altk-evolve with <code>--local</code> and PR #489</td><td>For now, the <code>demo-local-preset-489</code> branch of <code>vinodmut/altk-evolve</code>, pinned below: the <code>--local</code> work, plus the structured-output fix in <a href="https://github.com/AgentToolkit/altk-evolve/pull/489">altk-evolve #489</a>. Later, the first release that has both.</td></tr>
+    <tr><td>altk-evolve with <code>--local</code></td><td>For now, the branch of <a href="https://github.com/AgentToolkit/altk-evolve/pull/509">altk-evolve #509</a>, which adds <code>--local</code>, pinned below. It is up to date with altk-evolve's main, so it has the structured-output fix in <a href="https://github.com/AgentToolkit/altk-evolve/pull/489">#489</a> too. Later, the first release with #509.</td></tr>
     <tr><td>An LLM for evolve</td><td>Any litellm model. Evolve calls it to write guidelines.</td></tr>
   </table>
   <p>Set these in <b>each</b> terminal:</p>
   <div class="cmd" data-label="Both terminals"><pre><code>export DEV=/tmp/cortex-evolve                 <span class="c"># scratch space for this walkthrough</span>
 export EVOLVE_HOME=$DEV/evolve                <span class="c"># evolve's settings and data</span>
-export EVOLVE_SPEC="altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@c63827d4e0be4cc8d64b603326e4327f8d2246ae"
+export EVOLVE_SPEC="altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@ab24537615da4d12a574a9210082b314f0aa7a23"
 ev() { uvx -q --from "$EVOLVE_SPEC" evolve --local "$@"; }
 recent() { curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions \
   | jq -r '[.sessions[] | select(.agent == "codex")] | max_by(.createdAt) | .id'; }</code></pre></div>
   <table>
     <tr><th>Name</th><th>What it is</th></tr>
-    <tr><td><code>EVOLVE_SPEC</code></td><td>What <code>uvx</code> installs: the branch's commit. It is pinned so <code>uvx</code> can't reuse a stale build of the branch. Once a release has both, it becomes just <code>altk-evolve</code>.</td></tr>
-    <tr><td><code>ev</code></td><td>The evolve CLI with <code>--local</code>. It uses <code>$EVOLVE_HOME</code>, so it sees the server's data from any directory.</td></tr>
+    <tr><td><code>EVOLVE_HOME</code></td><td>The home <code>--local</code> uses, in place of its default, <code>~/.evolve</code>. This walkthrough keeps its own, so it can start from empty and leaves other evolve data alone.</td></tr>
+    <tr><td><code>EVOLVE_SPEC</code></td><td>What <code>uvx</code> installs: the head of #509's branch. It is pinned so <code>uvx</code> can't reuse a stale build of the branch. Once a release has #509, it becomes just <code>altk-evolve</code>.</td></tr>
+    <tr><td><code>ev</code></td><td><code>evolve --local</code>: the server, as <code>ev serve</code>, and the CLI. Both read <code>$EVOLVE_HOME/config.env</code> and the data under <code>$EVOLVE_HOME</code>, from any directory.</td></tr>
     <tr><td><code>recent</code></td><td>Prints the id of your newest Codex session in Cortex.</td></tr>
   </table>
   <p>You will use two terminals. <b>Terminal 1</b> runs evolve; <b>terminal 2</b> is for everything else. A third is optional, for watching guidelines arrive in step 6.</p>
@@ -149,13 +150,13 @@ EOF</code></pre></div>
     <li><code>EVOLVE_INJECTION_MODE=retrieval</code>, which the plugin needs;</li>
     <li>telemetry off.</li>
   </ul>
-  <div class="callout why"><span class="icon">i</span><div><p><b>Why the branch includes #489.</b> With the litellm that <code>uvx</code> installs, evolve asked litellm to check each structured reply against its schema. litellm rejected replies evolve itself accepts: a list sent as a string, from <code>aws/claude-sonnet-5</code>, or a guideline missing a field that has a default, from <code>aws/claude-sonnet-5-5</code>. Learning then failed for that session on every attempt. With #489, evolve checks the reply itself, and repairs or fills in those cases.</p></div></div>
+  <div class="callout why"><span class="icon">i</span><div><p><b>Why not altk-evolve 1.10.0, from PyPI.</b> It has no <code>--local</code>, and no #489. Without #489, and with the litellm that <code>uvx</code> installs, evolve asked litellm to check each structured reply against its schema. litellm rejected replies evolve itself accepts: a list sent as a string, from <code>aws/claude-sonnet-5</code>, or a guideline missing a field that has a default, from <code>aws/claude-sonnet-5-5</code>. Learning then failed for that session on every attempt. With #489, evolve checks the reply itself, and repairs or fills in those cases.</p></div></div>
 </section>
 
 <section class="card" id="evolve">
   <div class="step-head"><span class="step-num">3</span><h2>Start evolve</h2><div class="meta"><span class="chip">1 min</span><span class="chip where">terminal 1</span></div></div>
-  <div class="cmd" data-label="Terminal 1"><pre><code>uvx --from "$EVOLVE_SPEC" evolve-mcp --local --transport sse --port 8201</code></pre></div>
-  <p>The first run installs evolve and downloads a small embedding model, which takes about 20 seconds. The server then prints the settings it is running with, on stderr.</p>
+  <div class="cmd" data-label="Terminal 1"><pre><code>ev serve --transport sse --port 8201</code></pre></div>
+  <p><code>ev serve</code> is <code>evolve --local serve</code>, the same server as <code>evolve-mcp --local</code>. The first run installs evolve and downloads a small embedding model, which takes about 20 seconds. The server then prints the settings it is running with, on stderr.</p>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> this report, then <code>Uvicorn running on http://127.0.0.1:8201</code>:</p>
 <pre class="out">Evolve home: /tmp/cortex-evolve/evolve
@@ -392,7 +393,7 @@ Guidelines learned from earlier sessions on this machine. Apply them when they a
   <h2>Running it again</h2>
   <p>With one namespace, what the last run learned is still served. Step 6's session would get the rule, and Codex would commit right the first time. So start from empty data: stop evolve in terminal 1 with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, then:</p>
   <div class="cmd" data-label="Terminal 1"><pre><code>rm -rf "${EVOLVE_HOME:?}/data" "${EVOLVE_HOME:?}/evolve.sqlite.db"    <span class="c"># the guidelines; config.env stays</span>
-uvx --from "$EVOLVE_SPEC" evolve-mcp --local --transport sse --port 8201</code></pre></div>
+ev serve --transport sse --port 8201</code></pre></div>
   <p>Then go on from <a href="#inject">step 5</a>. Guideline ids start at 1 again, so the canary is <code>1</code>, as the page expects, and step 6 makes a fresh repository itself.</p>
 </section>
 
@@ -410,7 +411,7 @@ uvx --from "$EVOLVE_SPEC" evolve-mcp --local --transport sse --port 8201</code><
   <div class="grid-2">
     <div class="mini"><h4>Ports</h4><p><code>8201</code> evolve's MCP server, SSE at <code>/sse</code><br><code>47600</code> your Cortex's proxy<br><code>47601</code> your Cortex's API: <code>/v1/sessions</code>, <code>/v1/pipeline</code>, <code>/v1/plugins</code></p></div>
     <div class="mini"><h4>Files</h4><p><code>~/.cortex/config.yaml</code> the plugin's entry<br><code>~/.cortex/proxy.log</code> the plugin's lines start <code>evolve:</code><br><code>$EVOLVE_HOME/config.env</code> evolve's settings (has your key)<br><code>$EVOLVE_HOME/data</code> the guidelines</p></div>
-    <div class="mini"><h4>Evolve CLI</h4><p><code>ev entities list cortex --type guideline</code><br><code>ev entities show cortex ID</code><br><code>ev entities delete cortex ID</code></p></div>
+    <div class="mini"><h4>Evolve, with <code>--local</code></h4><p><code>ev serve --transport sse --port 8201</code><br><code>ev entities list cortex --type guideline</code><br><code>ev entities show cortex ID</code><br><code>ev entities delete cortex ID</code></p></div>
     <div class="mini"><h4>Plugin config</h4><p><code>learn_namespace</code> · <code>serve_namespace</code><br><code>agents</code> · <code>placement</code> system | user<br><code>idle_after_seconds</code> · <code>cache_ttl_seconds</code><br>Full list: <a href="https://github.com/rossoctl/cortex/blob/main/docs/evolve-plugin.md#configuration">the plugin's docs</a></p></div>
   </div>
   <h3>Why the plugin did, or didn't, inject</h3>
