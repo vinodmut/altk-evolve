@@ -54,7 +54,6 @@ class GuidelineConfig(GuidelineRuntime):
         "trajectory_max_steps": 50,
         "trajectory_max_step_chars": 2000,
         "trajectory_tail_steps": 0,
-        "guidelines_prompt": "default",
         # Added together: both default to no-op so a revision stored before these
         # fields existed replays identically with these values filled in.
         "extra_analysis_sentence": None,
@@ -62,6 +61,7 @@ class GuidelineConfig(GuidelineRuntime):
         # manifest coerces tuples to lists, so the back-fill must write what a validated
         # manifest would produce — else the identity check at the end of resolve() fails.
         "extra_instructions": [],
+        "guidelines_prompt": "default",
     }
 
     @model_validator(mode="after")
