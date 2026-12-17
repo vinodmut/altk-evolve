@@ -104,7 +104,7 @@ p.or { margin: 16px 0 4px; font-weight: 600; color: var(--ink); }
     <tr><td>An LLM for evolve</td><td>Any litellm model. Evolve calls it to write guidelines.</td></tr>
   </table>
   <p>Install evolve, once:</p>
-  <div class="cmd" data-label="Once"><pre><code>uv tool install "altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@6689b965d8af4dfb4001717fda69b61d26144dd7"</code></pre></div>
+  <div class="cmd" data-label="Once"><pre><code>uv tool install "altk-evolve-core[server,cli,fastembed,tracing] @ git+https://github.com/vinodmut/altk-evolve@63ef265cd2607a312d2734cbd47d1a480704f850"</code></pre></div>
   <p>This puts <code>evolve</code> and <code>evolve-mcp</code> in <code>~/.local/bin</code>. It is pinned to the head of #509's branch, so a later push to the branch can't change what you run. Installed from an earlier version of this page? Run it again: <code>uv</code> replaces the install with this commit. If <code>evolve --help</code> then says <code>command not found</code>, run <code>uv tool update-shell</code> and open a new terminal. Once a release has #509, <code>uv tool uninstall altk-evolve-core</code>, then <code>uv tool install altk-evolve</code>: both provide the <code>evolve</code> command, so the second can't install beside the first.</p>
   <p>Set these in <b>each</b> terminal:</p>
   <div class="cmd" data-label="Both terminals"><pre><code>export DEV=/tmp/cortex-evolve
