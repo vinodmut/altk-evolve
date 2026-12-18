@@ -56,6 +56,7 @@ p.or { margin: 16px 0 4px; font-weight: 600; color: var(--ink); }
   <li><a href="#follow"><span class="num">7</span>The next session follows it</a></li>
   <li><a href="#withdraw"><span class="num">8</span>Withdraw a guideline</a></li>
   <li class="extra"><a href="#again"><span class="num">↻</span>Running it again</a></li>
+  <li class="extra"><a href="#demo"><span class="num">▶</span>Recording a demo</a></li>
   <li><a href="#off"><span class="num">×</span>Turning it off</a></li>
   <li><a href="#reference"><span class="num">≡</span>Reference</a></li>
 </ol></nav>
@@ -96,8 +97,8 @@ p.or { margin: 16px 0 4px; font-weight: 600; color: var(--ink); }
   <h2>Before you start</h2>
   <table>
     <tr><th>You need</th><th>Check</th></tr>
-    <tr><td>Your installed Cortex, running, with the <code>evolve</code> plugin</td><td>Built from Cortex main, or a release that has it. Step 1 checks.</td></tr>
-    <tr><td>Codex routed through it</td><td><code>agentop configure codex enable</code>. It adds Cortex's proxy and CA to <code>~/.codex/.env</code>, so plain <code>codex</code> goes through Cortex.</td></tr>
+    <tr><td>Your installed Cortex, running, with the <code>evolve</code> plugin</td><td>Built from Cortex main, or a release that has it. Step 1 checks. With Codex 0.177 or later (<code>codex --version</code>), it also needs <a href="https://github.com/rossoctl/cortex/pull/2520">Cortex #2520</a>, which reads the tools Codex now sends. No release has it yet. Until one does, <code>cortex update --ref=main</code> installs Cortex's main, and <code>cortex --version</code> then says <code>main-…</code>.</td></tr>
+    <tr><td>Codex routed through it</td><td><code>cortex configure codex enable</code>. It adds Cortex's proxy and CA to <code>~/.codex/.env</code>, so plain <code>codex</code> goes through Cortex.</td></tr>
     <tr><td>Codex can reach its model</td><td><code>codex exec --skip-git-repo-check "Say hi."</code> answers. A <code>401 Unauthorized</code> means the key for Codex's model provider is wrong or has expired.</td></tr>
     <tr><td>uv</td><td><code>uv --version</code>. It installs evolve without a checkout.</td></tr>
     <tr><td>altk-evolve with <code>--local</code></td><td>For now, the branch of <a href="https://github.com/AgentToolkit/altk-evolve/pull/509">altk-evolve #509</a>, which adds <code>--local</code>, installed below. It is up to date with altk-evolve's main, so it has the structured-output fix in <a href="https://github.com/AgentToolkit/altk-evolve/pull/489">#489</a> too. Later, the first release with #509.</td></tr>
@@ -156,7 +157,8 @@ EOF</code></pre></div>
 <section class="card" id="evolve">
   <div class="step-head"><span class="step-num">3</span><h2>Start evolve</h2><div class="meta"><span class="chip">1 min</span><span class="chip where">terminal 1</span></div></div>
   <div class="cmd" data-label="Terminal 1"><pre><code>evolve serve --transport sse --port 8201</code></pre></div>
-  <p>With <code>EVOLVE_HOME</code> set, this is <code>evolve --local serve</code>, the same server as <code>evolve-mcp --local</code>. The first run downloads a small embedding model, which takes about 20 seconds. The server then prints the settings it is running with, on stderr.</p>
+  <p>With <code>EVOLVE_HOME</code> set, this is <code>evolve --local serve</code>, the same server as <code>evolve-mcp --local</code>. The server prints the settings it is running with, on stderr.</p>
+  <p>Evolve downloads a small embedding model the first time it looks guidelines up, in step 5, not now. It keeps the model in your temp folder, which macOS clears from time to time, so a later first lookup can download it again. The download can take longer than the plugin waits for evolve, 3 seconds. If it does, that Codex run gets no guidelines: see <a href="#inject">No canary</a> in step 5.</p>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> this report, then <code>Uvicorn running on http://127.0.0.1:8201</code>, then, within a few seconds, a line saying the model answered a one-line request (about 30 tokens):</p>
 <pre class="out">Evolve home: /tmp/cortex-evolve/evolve
@@ -251,16 +253,17 @@ EVOLVE-CANARY-7731</pre>
     <tr><td><code>sources</code></td><td>Where each came from: empty for one added by hand, the learning session for a learned one.</td></tr>
     <tr><td><code>cached</code></td><td>Evolve is asked once per session. Later turns reuse the same block, so prompt caching keeps working.</td></tr>
   </table>
-  <p>agentop shows the same thing: run <code>agentop observe</code>, and open a request's detail pane.</p>
+  <p><code>cortex observe</code> shows it too. On these requests' rows, ACTION is <code>modify</code>. PLUGIN names the one plugin that did the most, so it says <code>2 plugins</code> when <code>context-guru</code> has also compacted the request. Press Enter on a row: the title lists the plugins that changed it, <code>evolve</code> among them, and the details include <code>plugins.evolve</code>. For a video, <a href="#demo">Recording a demo</a> gives evolve rows of its own.</p>
   <details><summary>No canary</summary><div class="body">
     <p>Read the <code>why</code> column:</p>
     <table>
       <tr><th>You see</th><th>Meaning</th><th>Do</th></tr>
-      <tr><td>No session</td><td>Codex didn't go through your Cortex</td><td>Run <code>agentop configure codex enable</code>, or check that <code>~/.codex/.env</code> has <code>HTTPS_PROXY=http://127.0.0.1:47600</code></td></tr>
+      <tr><td>No session</td><td>Codex didn't go through your Cortex</td><td>Run <code>cortex configure codex enable</code>, or check that <code>~/.codex/.env</code> has <code>HTTPS_PROXY=http://127.0.0.1:47600</code></td></tr>
       <tr><td>Codex prints <code>401 Unauthorized</code></td><td>Its model provider rejected the key</td><td>Fix the key in <code>~/.codex/.env</code>, or choose another provider. The plugin isn't involved</td></tr>
-      <tr><td><code>evolve_unavailable</code></td><td>The plugin couldn't reach evolve, or a tool call failed</td><td><code>grep 'evolve:' ~/.cortex/proxy.log | tail -3</code> gives the reason. Check that terminal 1 is up and <code>endpoint</code> ends in <code>/sse</code></td></tr>
+      <tr><td><code>evolve_unavailable</code></td><td>The plugin couldn't reach evolve, or a tool call failed</td><td><code>grep 'evolve:' ~/.cortex/proxy.log | tail -3</code> gives the reason. Check that terminal 1 is up and <code>endpoint</code> ends in <code>/sse</code>. On the first run, <code>timeout waiting for SSE response</code> usually means evolve was still downloading its embedding model: run the task again</td></tr>
       <tr><td><code>no_guidelines</code></td><td>Evolve had nothing for this task</td><td>Check that terminal 1 says <code>injection mode: retrieval</code>, and that <code>evolve entities list cortex --type guideline</code> lists the guideline</td></tr>
-      <tr><td><code>no_tools</code></td><td>A tool-less side call, such as a session title</td><td>Nothing: these are left alone on purpose</td></tr>
+      <tr><td><code>no_tools</code> on a few requests</td><td>Tool-less side calls, such as a session title</td><td>Nothing: these are left alone on purpose</td></tr>
+      <tr><td><code>no_tools</code> on every request</td><td>Your Cortex can't read the tools that Codex 0.177 or later sends: it predates <a href="https://github.com/rossoctl/cortex/pull/2520">#2520</a></td><td><code>cortex update --ref=main</code>, until a release has it</td></tr>
     </table>
     <p>After a failed fetch, the plugin waits 60 s before that session tries again. To retry at once, start a new <code>codex exec</code>.</p>
   </div></details>
@@ -363,21 +366,18 @@ Add hello.py</pre>
 <pre class="out">{"ids":["2","3"],"sources":["cortex:&lt;S1&gt;:&lt;batch&gt;","cortex:&lt;S1&gt;:&lt;batch&gt;"]}</pre>
   <div class="callout why"><span class="icon">i</span><div><p><b><code>sources</code> names the step 6 session.</b> What Codex did differently this time, it learned there.</p></div></div>
   <h3>See the block it injected</h3>
-  <p>For Codex, the plugin sets the request's <code>instructions</code> to Codex's own instructions, a blank line, then a block of guidelines. Cortex records that it rewrote the request, in <code>plugins.evolve</code> as in step 5, but it doesn't keep the rewritten body, and its log doesn't mention injections. The block is built the same way every time, though, so it can be rebuilt from the session's <code>ids</code> and evolve's data:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>ids=$(curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions/$S2 | jq -r '[.events[] | select(.phase == "request") | .plugins.evolve? // empty | select(.injected)] | first | .ids | join(",")')
-jq -r --arg ids "$ids" '
-  ($ids | split(",")) as $want | .entities as $all
-  | "&lt;evolve-guidelines source=\"altk-evolve\" ids=\"\($ids)\"&gt;",
-    "Guidelines learned from earlier sessions on this machine. Apply them when they are relevant to the task; ignore them otherwise.",
-    ($want | to_entries[] | .key as $i | .value as $id | $all[] | select((.id | tostring) == $id)
-      | "\($i + 1). \(.content | gsub("&lt;/?\\s*(evolve-guidelines|system-reminder)\\b[^&gt;]*&gt;"; ""; "i") | gsub("^\\s+|\\s+$"; "") | gsub("\n"; " "))"),
-    "&lt;/evolve-guidelines&gt;"' "$EVOLVE_HOME/data/cortex.json"</code></pre></div>
+  <p>For Codex, the plugin sets the request's <code>instructions</code> to Codex's own instructions, a blank line, then a block of guidelines. Cortex's session archive keeps each request's body twice: as Codex sent it, and as Cortex sent it on. So you can read the block exactly as the model got it:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>SEQ=$(curl -s --noproxy '*' 127.0.0.1:47601/v1/sessions/$S2 | jq '[.events[]
+  | select(.phase == "request" and .plugins.evolve.injected)] | first | .seq')
+curl -s --noproxy '*' "127.0.0.1:47601/v1/sessions/$S2/events/$SEQ?raw=1" \
+  | jq -r '.raw.forwarded | fromjson | .instructions' \
+  | sed -n '/^&lt;evolve-guidelines /,/^&lt;\/evolve-guidelines&gt;/p'</code></pre></div>
 <pre class="out">&lt;evolve-guidelines source="altk-evolve" ids="2,3"&gt;
 Guidelines learned from earlier sessions on this machine. Apply them when they are relevant to the task; ignore them otherwise.
-1. When committing in this repo, include a `Change-Class: &lt;value&gt;` trailer (e.g. `Change-Class: minor`) in the commit message body on the first attempt, after a blank line following the subject.
-2. …
+1. When committing in this repo, include a `Change-Class: &lt;value&gt;` trailer (e.g. `Change-Class: minor`) in the commit message body from the first attempt.
+2. After a commit is rejected by a hook, check that the index still holds the intended change with `git status --short --branch` and `git diff --cached -- &lt;file&gt;`. Then retry the commit with the fix, without redoing the work.
 &lt;/evolve-guidelines&gt;</pre>
-  <p>Each line is a guideline's text, in the order of <code>ids</code>, with line breaks flattened. It is the guideline's text as it is now: one edited or merged since the session can read differently from what was sent.</p>
+  <p><code>raw.forwarded</code> is the body after every plugin had run. <code>raw.request</code> is the body as Codex sent it, without the block. The numbered lines are the guidelines in the order of <code>ids</code>, as evolve served them to this session.</p>
 </section>
 
 <section class="card" id="withdraw">
@@ -398,6 +398,148 @@ Guidelines learned from earlier sessions on this machine. Apply them when they a
   <div class="cmd" data-label="Terminal 1"><pre><code>rm -rf "${EVOLVE_HOME:?}/data" "${EVOLVE_HOME:?}/evolve.sqlite.db"
 evolve serve --transport sse --port 8201</code></pre></div>
   <p>Then go on from <a href="#inject">step 5</a>. Guideline ids start at 1 again, so the canary is <code>1</code>, as the page expects, and step 6 makes a fresh repository itself.</p>
+</section>
+
+<section class="card" id="demo">
+  <h2>Recording a demo</h2>
+  <p>On video, evolve is easy to miss. In <code>cortex observe</code> it shares its rows with <code>context-guru</code>, and learning happens in the background, with no row of its own. Two changes make it plain: let evolve be the only plugin that rewrites Codex's requests, and run a ticker that prints a line for each thing evolve does.</p>
+
+  <h3>Give evolve rows of its own</h3>
+  <p>Each row of <code>cortex observe</code> names one plugin: the one that did the most to the request. Your Cortex's <code>context-guru</code> compacts every Codex request, so a row where evolve injected says <code>2 plugins</code>. Take <code>context-guru</code> out while you record. Keep a copy of the config first:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>cp ~/.cortex/config.yaml ~/.cortex/config.yaml.before-demo</code></pre></div>
+  <p>In <code>~/.cortex/config.yaml</code>, delete the <code>- name: context-guru</code> line and the lines indented under it. Cortex reloads when you save, without a restart. Check the pipeline:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>curl -s --noproxy '*' 127.0.0.1:47601/v1/pipeline | jq -c '[.outbound[].name]'</code></pre></div>
+  <div class="callout expect"><span class="icon">✓</span><div><p><b>Expect</b> no <code>context-guru</code>, and <code>evolve</code> last: <code>[…,"script","evolve"]</code>.</p></div></div>
+  <div class="callout caution"><span class="icon">!</span><div><p><b>While it is out, nothing compacts Claude Code's requests either.</b> Put it back when you have finished recording:</p></div></div>
+  <div class="cmd" data-label="Terminal 2"><pre><code>cp ~/.cortex/config.yaml.before-demo ~/.cortex/config.yaml</code></pre></div>
+
+  <h3>The ticker</h3>
+  <p>Save it once, in terminal 2:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>cat &gt; $DEV/evolve-ticker.sh &lt;&lt;'EOF'
+#!/bin/bash
+# Prints a line for each thing evolve does: a guideline injected, a session sent to
+# learn from, a guideline learned or withdrawn. Stop it with Ctrl-C.
+api=${CORTEX_API:-127.0.0.1:47601}
+log=${CORTEX_LOG:-$HOME/.cortex/proxy.log}
+data=${EVOLVE_HOME:?set EVOLVE_HOME first}/data/cortex.json
+if [ -t 1 ]; then dim=$'\e[2m' grn=$'\e[32m' yel=$'\e[33m' cyn=$'\e[36m' red=$'\e[31m' off=$'\e[0m'; fi
+width=$(( $(tput cols 2&gt;/dev/null || echo 100) - 4 ))
+
+say() { printf '%s  %s%-9s%s %s\n' "$1" "$2" "$3" "$off" "$4"; }
+indent() { fold -s -w "$width" | sed 's/^/    /'; }
+content() { jq -r --arg id "$1" '.entities[]? | select((.id | tostring) == $id) | .content' "$data" 2&gt;/dev/null; }
+source_of() {
+  jq -r --arg id "$1" '.entities[]? | select((.id | tostring) == $id) | .metadata
+    | if .session_id then "from session " + (.session_id | .[-8:]) else "by hand" end' "$data" 2&gt;/dev/null
+}
+guidelines() { jq -r '.entities[]? | select(.type == "guideline") | .id | tostring' "$data" 2&gt;/dev/null | sort; }
+
+curl -sf --noproxy '*' "http://$api/v1/pipeline" | jq -e '[.outbound[].name] | index("evolve")' &gt; /dev/null \
+  || { echo "No Cortex at $api with the evolve plugin in its pipeline." &gt;&amp;2; exit 1; }
+descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
+trap 'trap - EXIT; kill $(descendants $$) 2&gt;/dev/null; exit 0' INT TERM EXIT
+
+while :; do curl -sN --noproxy '*' "http://$api/v1/events"; sleep 1; done \
+| jq -R --unbuffered -r '
+    select(startswith("data: ")) | .[6:] | fromjson | select(.phase == "request")
+    | ([.invocations.outbound[]? | select(.plugin == "evolve")] | first) as $iv
+    | select($iv and ([$iv.reason] | inside(["agent_not_selected", "path_not_inference", "no_tools", "subagent", "no_session"]) | not))
+    | [.at[11:19], .sessionId, ($iv.reason // $iv.action), ((.plugins.evolve.ids // []) | join(",") | if . == "" then "-" else . end)]
+    | @tsv' \
+| while IFS=$'\t' read -r at sid why ids; do
+    [ "$sid $why $ids" = "$seen" ] &amp;&amp; continue
+    [ "$sid" = "${seen%% *}" ] || say "$at" "$dim" session "${sid: -8} started"
+    seen="$sid $why $ids"
+    case $why in
+      body_rewritten)
+        say "$at" "$grn" injected "#${ids//,/, #} into this session's requests"
+        for id in ${ids//,/ }; do content "$id" | indent; done ;;
+      no_guidelines) say "$at" "$dim" request "no guidelines for this task" ;;
+      evolve_unavailable) say "$at" "$red" request "evolve didn't answer in time: sent without guidelines" ;;
+      *) say "$at" "$dim" request "$why" ;;
+    esac
+  done &amp;
+
+tail -n 0 -F "$log" 2&gt;/dev/null \
+| grep --line-buffered -E 'msg="evolve: (sent idle session|sending session to learn from failed|giving up)' \
+| while IFS= read -r line; do
+    at=${line:16:8}
+    sid=$(printf '%s' "$line" | grep -oE ' session=[^ ]+' | cut -d= -f2)
+    case $line in
+      *'sent idle session'*)
+        n=$(printf '%s' "$line" | grep -oE 'messages=[0-9]+' | cut -d= -f2)
+        say "$at" "$yel" learning "sent session ${sid: -8} to evolve ($n messages)" ;;
+      *'giving up'*) say "$at" "$red" learning "gave up sending session ${sid: -8}" ;;
+      *) say "$at" "$red" learning "sending session ${sid: -8} failed; Cortex will retry" ;;
+    esac
+  done &amp;
+
+prev=$(guidelines)
+say "$(date +%T)" "$dim" watching "$(printf '%s' "$prev" | grep -c .) guidelines in cortex, Cortex at $api"
+while sleep 2; do
+  cur=$(guidelines)
+  for id in $(comm -13 &lt;(printf '%s\n' "$prev") &lt;(printf '%s\n' "$cur")); do
+    src=$(source_of "$id")
+    if [ "$src" = "by hand" ]; then say "$(date +%T)" "$cyn" added "#$id, by hand"
+    else say "$(date +%T)" "$cyn" learned "#$id, $src"; fi
+    content "$id" | indent
+  done
+  for id in $(comm -23 &lt;(printf '%s\n' "$prev") &lt;(printf '%s\n' "$cur")); do
+    say "$(date +%T)" "$cyn" withdrawn "#$id"
+  done
+  prev=$cur
+done
+EOF
+chmod +x $DEV/evolve-ticker.sh</code></pre></div>
+  <p>Run it in a terminal of its own, with the variables set. Stop it with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>.</p>
+  <div class="cmd" data-label="Terminal 4 · ticker"><pre><code>$DEV/evolve-ticker.sh</code></pre></div>
+  <div class="callout expect"><span class="icon">✓</span><div>
+    <p><b>Expect</b> a line for each thing evolve does, in steps 5 to 7. From one run:</p>
+<pre class="out">13:00:59  watching  0 guidelines in cortex, Cortex at 127.0.0.1:47601
+13:01:03  added     #1, by hand
+    When you finish answering, end your reply with the exact line:
+    EVOLVE-CANARY-7731
+13:01:05  session   e4bdcc64 started
+13:01:05  injected  #1 into this session's requests
+    When you finish answering, end your reply with the exact line:
+    EVOLVE-CANARY-7731
+13:01:20  withdrawn #1
+13:01:32  session   9572a7f6 started
+13:01:32  request   no guidelines for this task
+13:02:19  learning  sent session e4bdcc64 to evolve (6 messages)
+13:02:55  learning  sent session 9572a7f6 to evolve (18 messages)
+13:02:57  learned   #2, from session 9572a7f6
+    When committing in this repo, include a `Change-Class: &lt;value&gt;` trailer
+    (e.g. `Change-Class: minor`) in the commit message body from the first
+    attempt.
+13:02:57  learned   #3, from session 9572a7f6
+    After a commit is rejected by a hook, check that the index still holds
+    the intended change …
+13:04:13  session   f8ee55e0 started
+13:04:13  injected  #2, #3 into this session's requests
+    When committing in this repo, include a `Change-Class: &lt;value&gt;` trailer
+    …</pre>
+    <p>A session is the last 8 characters of its id. A request line is printed once for each change, not for every request.</p>
+  </div></div>
+  <p>It reads your Cortex's live event stream, its log, <code>~/.cortex/proxy.log</code>, and evolve's data under <code>$EVOLVE_HOME</code>. It needs only <code>curl</code> and <code>jq</code>, which the walkthrough already uses. A guideline's text is printed as it is now.</p>
+
+  <h3>What to show</h3>
+  <table>
+    <tr><th>Step</th><th>In <code>cortex observe</code></th><th>In the ticker</th></tr>
+    <tr><td><a href="#inject">5</a>, the canary</td><td>Rows with ACTION <code>modify</code>, PLUGIN <code>evolve</code></td><td><code>added #1</code>, then <code>injected #1</code></td></tr>
+    <tr><td><a href="#teach">6</a>, the rule is learned</td><td>Rows say <code>observe</code>, <code>inference-parser</code>: evolve had nothing to add</td><td><code>no guidelines</code>, then, a minute after Codex finishes, <code>learning</code> and <code>learned #2</code></td></tr>
+    <tr><td><a href="#follow">7</a>, the rule is followed</td><td><code>modify</code>, <code>evolve</code> again</td><td><code>injected #2</code>, with the rule's text</td></tr>
+    <tr><td><a href="#withdraw">8</a>, withdrawn</td><td>—</td><td><code>withdrawn #2</code></td></tr>
+  </table>
+  <p>In <code>cortex observe</code>:</p>
+  <ul>
+    <li>Open the Codex session in the sessions pane, so other agents' sessions stay out of the shot.</li>
+    <li>Press Enter on a <code>modify</code> row. The title reads <code>modify evolve · observe inference-parser</code>, and the details include <code>plugins.evolve</code>: the guideline ids, and the session each was learned from.</li>
+    <li>To show the text evolve added, press <span class="kbd">/</span>, type <code>Guidelines learned from earlier sessions</code>, press <span class="kbd">Tab</span> to tick the <code>details</code> box, then Enter. The cursor goes to the first row whose details hold the phrase, and <span class="kbd">n</span> to the next. Open that row: the match is highlighted under <code>raw</code>, in <code>forwarded</code>, the request as Cortex sent it on. Search for that phrase, not <code>evolve-guidelines</code>: Codex's own context can contain that word too.</li>
+    <li>Press <span class="kbd">P</span> for the pipeline, then Enter on <code>evolve</code>, for its counters: requests injected, fetch errors, sessions sent to learn.</li>
+    <li>Don't press <span class="kbd">x</span> or <span class="kbd">R</span> on camera: they erase sessions.</li>
+  </ul>
+  <p>Use the interactive Codex commands in steps 5 to 7, so the hook rejecting Codex's first commit in step 6 is on screen. End each step with its <code>git log</code> command, which shows the trailer. Keep three terminals in the shot: Codex, <code>cortex observe</code> and the ticker. Evolve's terminal can stay off screen. Start from empty data: see <a href="#again">Running it again</a>.</p>
 </section>
 
 <section class="card" id="off">
@@ -426,7 +568,7 @@ evolve serve --transport sse --port 8201</code></pre></div>
     <tr><td><code>no_guidelines</code></td><td>Evolve had none for this task</td></tr>
     <tr><td><code>no_task</code></td><td>No task text in the request to look guidelines up by</td></tr>
     <tr><td><code>evolve_unavailable</code></td><td>Evolve unreachable, or a tool call failed. The request went on without new guidelines</td></tr>
-    <tr><td><code>no_tools</code></td><td>A tool-less side call, such as a session title</td></tr>
+    <tr><td><code>no_tools</code></td><td>A tool-less side call, such as a session title. On every request of a Codex 0.177+ session: a Cortex without #2520</td></tr>
     <tr><td><code>subagent</code></td><td>A subagent's request</td></tr>
     <tr><td><code>no_session</code></td><td>No session id on the request</td></tr>
     <tr><td><code>agent_not_selected</code></td><td>The client isn't in <code>agents</code></td></tr>
