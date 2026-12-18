@@ -402,19 +402,58 @@ evolve serve --transport sse --port 8201</code></pre></div>
 
 <section class="card" id="demo">
   <h2>Recording a demo</h2>
-  <p>On video, evolve is easy to miss. In <code>cortex observe</code> it shares its rows with <code>context-guru</code>, and learning happens in the background, with no row of its own. Two changes make it plain: let evolve be the only plugin that rewrites Codex's requests, and run a ticker that prints a line for each thing evolve does.</p>
+  <p>For a video, run the walkthrough on a Cortex of its own: a portable Cortex, in a folder in your home directory that survives restarts. Its history holds only the demo's sessions. Its pipeline has the parsers and evolve, without <code>context-guru</code>, so the rows where evolve acted name it. Your installed Cortex and its config are left as they are. A ticker prints a line for each thing evolve does, including the learning, which has no row in <code>cortex observe</code>.</p>
 
-  <h3>Give evolve rows of its own</h3>
-  <p>Each row of <code>cortex observe</code> names one plugin: the one that did the most to the request. Your Cortex's <code>context-guru</code> compacts every Codex request, so a row where evolve injected says <code>2 plugins</code>. Take <code>context-guru</code> out while you record. Keep a copy of the config first:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>cp ~/.cortex/config.yaml ~/.cortex/config.yaml.before-demo</code></pre></div>
-  <p>In <code>~/.cortex/config.yaml</code>, delete the <code>- name: context-guru</code> line and the lines indented under it. Cortex reloads when you save, without a restart. Check the pipeline:</p>
-  <div class="cmd" data-label="Terminal 2"><pre><code>curl -s --noproxy '*' 127.0.0.1:47601/v1/pipeline | jq -c '[.outbound[].name]'</code></pre></div>
-  <div class="callout expect"><span class="icon">✓</span><div><p><b>Expect</b> no <code>context-guru</code>, and <code>evolve</code> last: <code>[…,"script","evolve"]</code>.</p></div></div>
-  <div class="callout caution"><span class="icon">!</span><div><p><b>While it is out, nothing compacts Claude Code's requests either.</b> Put it back when you have finished recording:</p></div></div>
-  <div class="cmd" data-label="Terminal 2"><pre><code>cp ~/.cortex/config.yaml.before-demo ~/.cortex/config.yaml</code></pre></div>
+  <h3>A folder for the demo</h3>
+  <p>In each terminal, set the variables from <a href="#before">Before you start</a>, with <code>DEV</code> in your home directory, and <code>recent</code> asking the demo Cortex, on 47801:</p>
+  <div class="cmd" data-label="Every terminal"><pre><code>export DEV=$HOME/evolve-demo
+export EVOLVE_HOME=$DEV/evolve
+recent() { curl -s --noproxy '*' 127.0.0.1:47801/v1/sessions \
+  | jq -r '[.sessions[] | select(.agent == "codex")] | max_by(.createdAt) | .id'; }</code></pre></div>
+  <p>Write evolve's settings as in <a href="#settings">step 2</a>, then add one line, so evolve keeps its embedding model in this folder and not in your temp folder, which macOS clears:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>echo "FASTEMBED_CACHE_PATH=$DEV/models" &gt;&gt; $EVOLVE_HOME/config.env</code></pre></div>
+  <p>Then start evolve as in <a href="#evolve">step 3</a>. Skip <a href="#enable">step 4</a>: it turns the plugin on in your installed Cortex, and the demo Cortex gets it below. When it is all set up, the folder holds:</p>
+  <table>
+    <tr><th>In <code>$DEV</code></th><th>What it is</th></tr>
+    <tr><td><code>.cortex-portable</code></td><td>The demo Cortex: its config, its own CA, its history</td></tr>
+    <tr><td><code>codex-home</code></td><td>Codex's settings for the demo, without the proxy lines</td></tr>
+    <tr><td><code>evolve</code>, <code>models</code></td><td>Evolve's settings and guidelines, and its embedding model</td></tr>
+    <tr><td><code>evolve-ticker.sh</code>, <code>cortex.log</code></td><td>The ticker, and the demo Cortex's log, which it reads</td></tr>
+    <tr><td><code>scratch</code>, <code>repo</code></td><td>Where Codex works, made by steps 5 and 6</td></tr>
+  </table>
+
+  <h3>The demo Cortex</h3>
+  <p>Start it in a terminal that can stay off screen. It uses ports 47800 to 47804, so it runs beside your installed Cortex, on 47600 to 47604. The first start makes <code>$DEV/.cortex-portable</code>.</p>
+  <div class="cmd" data-label="Demo Cortex · off screen"><pre><code>cd $DEV
+cortex serve --portable --yes --portable-port-base 47800 2&gt;&amp;1 | tee cortex.log</code></pre></div>
+  <p>Once, while it runs, swap <code>context-guru</code>, the last entry in the config it made, for evolve. It reloads its config when the file changes:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>cd $DEV
+sed -i '' '/^      # context-guru compacts/,$d' .cortex-portable/config.yaml
+cat &gt;&gt; .cortex-portable/config.yaml &lt;&lt;'EOF'
+      - name: evolve
+        config:
+          endpoint: http://127.0.0.1:8201/sse
+          learn_namespace: cortex
+          serve_namespace: cortex
+          agents: [codex]
+          idle_after_seconds: 60
+          cache_ttl_seconds: 120
+EOF
+sleep 2
+curl -s --noproxy '*' 127.0.0.1:47801/v1/pipeline | jq -c '[.outbound[].name]'</code></pre></div>
+  <div class="callout expect"><span class="icon">✓</span><div><p><b>Expect</b> <code>["inference-parser","mcp-parser","a2a-parser","evolve"]</code>.</p></div></div>
+  <div class="callout ifnot"><span class="icon">!</span><div><p><b>If <code>context-guru</code> is still listed</b>, run the <code>curl</code> line again: the reload can take a few seconds. If it is still there, the config a newer Cortex makes is laid out differently. Delete the <code>context-guru</code> entry from <code>.cortex-portable/config.yaml</code> by hand.</p></div></div>
+
+  <h3>Codex, through the demo Cortex</h3>
+  <p>Your <code>~/.codex/.env</code> sends Codex to your installed Cortex, and Codex lets that file override the proxy that <code>cortex --portable</code> sets. So the demo gives Codex a home of its own: your <code>config.toml</code> and keys, without the proxy and CA lines. Make it once:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>(umask 077 &amp;&amp; mkdir -p $DEV/codex-home &amp;&amp; cp ~/.codex/config.toml $DEV/codex-home/ &amp;&amp; grep -vE '^(HTTPS?_PROXY|https?_proxy|SSL_CERT_FILE)=' ~/.codex/.env &gt; $DEV/codex-home/.env)</code></pre></div>
+  <p>If you sign in to Codex with ChatGPT rather than a key, copy <code>~/.codex/auth.json</code> there too. Then, in the terminal you run Codex in, once per terminal:</p>
+  <div class="cmd" data-label="Terminal 2"><pre><code>cd $DEV &amp;&amp; eval "$(cortex --portable env)" &amp;&amp; export CODEX_HOME=$DEV/codex-home</code></pre></div>
+  <p>The <code>codex</code> commands in steps 5 to 7 then go through the demo Cortex, as they are. So does everything else you run in that terminal, so keep it for the demo. In the steps' commands, put 47801 in place of 47601, and <code>$DEV/cortex.log</code> in place of <code>~/.cortex/proxy.log</code>. <code>recent</code> above already asks 47801.</p>
+  <div class="callout caution"><span class="icon">!</span><div><p><b>Don't run Codex anywhere else while you record.</b> If your installed Cortex has the plugin on, from step 4, it sends those sessions to the same evolve.</p></div></div>
 
   <h3>The ticker</h3>
-  <p>Save it once, in terminal 2:</p>
+  <p>Save it once:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>cat &gt; $DEV/evolve-ticker.sh &lt;&lt;'EOF'
 #!/bin/bash
 # Prints a line for each thing evolve does: a guideline injected, a session sent to
@@ -491,11 +530,11 @@ while sleep 2; do
 done
 EOF
 chmod +x $DEV/evolve-ticker.sh</code></pre></div>
-  <p>Run it in a terminal of its own, with the variables set. Stop it with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>.</p>
-  <div class="cmd" data-label="Terminal 4 · ticker"><pre><code>$DEV/evolve-ticker.sh</code></pre></div>
+  <p>Run it in a terminal of its own, pointed at the demo Cortex. Stop it with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>.</p>
+  <div class="cmd" data-label="Ticker"><pre><code>CORTEX_API=127.0.0.1:47801 CORTEX_LOG=$DEV/cortex.log $DEV/evolve-ticker.sh</code></pre></div>
   <div class="callout expect"><span class="icon">✓</span><div>
     <p><b>Expect</b> a line for each thing evolve does, in steps 5 to 7. From one run:</p>
-<pre class="out">13:00:59  watching  0 guidelines in cortex, Cortex at 127.0.0.1:47601
+<pre class="out">13:00:59  watching  0 guidelines in cortex, Cortex at 127.0.0.1:47801
 13:01:03  added     #1, by hand
     When you finish answering, end your reply with the exact line:
     EVOLVE-CANARY-7731
@@ -521,9 +560,11 @@ chmod +x $DEV/evolve-ticker.sh</code></pre></div>
     …</pre>
     <p>A session is the last 8 characters of its id. A request line is printed once for each change, not for every request.</p>
   </div></div>
-  <p>It reads your Cortex's live event stream, its log, <code>~/.cortex/proxy.log</code>, and evolve's data under <code>$EVOLVE_HOME</code>. It needs only <code>curl</code> and <code>jq</code>, which the walkthrough already uses. A guideline's text is printed as it is now.</p>
+  <p>It reads the Cortex's live event stream and its log, and evolve's data under <code>$EVOLVE_HOME</code>. It needs only <code>curl</code> and <code>jq</code>. A guideline's text is printed as it is now. Without <code>CORTEX_API</code> and <code>CORTEX_LOG</code>, it watches your installed Cortex.</p>
 
   <h3>What to show</h3>
+  <p>Open the viewer on the demo Cortex:</p>
+  <div class="cmd" data-label="cortex observe"><pre><code>cortex observe --endpoint http://127.0.0.1:47801</code></pre></div>
   <table>
     <tr><th>Step</th><th>In <code>cortex observe</code></th><th>In the ticker</th></tr>
     <tr><td><a href="#inject">5</a>, the canary</td><td>Rows with ACTION <code>modify</code>, PLUGIN <code>evolve</code></td><td><code>added #1</code>, then <code>injected #1</code></td></tr>
@@ -533,13 +574,20 @@ chmod +x $DEV/evolve-ticker.sh</code></pre></div>
   </table>
   <p>In <code>cortex observe</code>:</p>
   <ul>
-    <li>Open the Codex session in the sessions pane, so other agents' sessions stay out of the shot.</li>
     <li>Press Enter on a <code>modify</code> row. The title reads <code>modify evolve · observe inference-parser</code>, and the details include <code>plugins.evolve</code>: the guideline ids, and the session each was learned from.</li>
     <li>To show the text evolve added, press <span class="kbd">/</span>, type <code>Guidelines learned from earlier sessions</code>, press <span class="kbd">Tab</span> to tick the <code>details</code> box, then Enter. The cursor goes to the first row whose details hold the phrase, and <span class="kbd">n</span> to the next. Open that row: the match is highlighted under <code>raw</code>, in <code>forwarded</code>, the request as Cortex sent it on. Search for that phrase, not <code>evolve-guidelines</code>: Codex's own context can contain that word too.</li>
     <li>Press <span class="kbd">P</span> for the pipeline, then Enter on <code>evolve</code>, for its counters: requests injected, fetch errors, sessions sent to learn.</li>
     <li>Don't press <span class="kbd">x</span> or <span class="kbd">R</span> on camera: they erase sessions.</li>
   </ul>
-  <p>Use the interactive Codex commands in steps 5 to 7, so the hook rejecting Codex's first commit in step 6 is on screen. End each step with its <code>git log</code> command, which shows the trailer. Keep three terminals in the shot: Codex, <code>cortex observe</code> and the ticker. Evolve's terminal can stay off screen. Start from empty data: see <a href="#again">Running it again</a>.</p>
+  <p>Use the interactive Codex commands in steps 5 to 7, so the hook rejecting Codex's first commit in step 6 is on screen. With a new Codex home, Codex may first ask whether to trust the directory. End each step with its <code>git log</code> command, which shows the trailer. Keep three terminals in the shot: Codex, <code>cortex observe</code> and the ticker. Evolve's and the demo Cortex's can stay off screen.</p>
+
+  <h3>Before each take</h3>
+  <p>Stop the demo Cortex with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, delete its history, and start it again with the same command. Its config and CA are kept.</p>
+  <div class="cmd" data-label="Demo Cortex · off screen"><pre><code>rm -rf "${DEV:?}/.cortex-portable/sessions" "${DEV:?}/.cortex-portable/cost"</code></pre></div>
+  <p>Reset evolve's data too, as in <a href="#again">Running it again</a>. Steps 5 and 6 make fresh <code>scratch</code> and <code>repo</code> directories themselves.</p>
+
+  <h3>After a restart</h3>
+  <p>Nothing in the folder runs on its own. Set the variables in each terminal, start evolve as in step 3 and the demo Cortex as above, and run the <code>eval</code> line again in the Codex terminal. The folder holds copies of two keys, in <code>evolve/config.env</code> and <code>codex-home/.env</code>, both readable only by you. When a key changes, update the copy. To remove the demo, stop both servers and delete the folder: <code>rm -rf "${DEV:?}"</code>.</p>
 </section>
 
 <section class="card" id="off">
