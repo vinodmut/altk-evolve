@@ -410,6 +410,8 @@ evolve serve --transport sse --port 8201</code></pre></div>
 export EVOLVE_HOME=$DEV/evolve
 recent() { curl -s --noproxy '*' 127.0.0.1:47801/v1/sessions \
   | jq -r '[.sessions[] | select(.agent == "codex")] | max_by(.createdAt) | .id'; }</code></pre></div>
+  <p>Make the folder, once:</p>
+  <div class="cmd" data-label="Once"><pre><code>mkdir -p $DEV</code></pre></div>
   <p>Write evolve's settings as in <a href="#settings">step 2</a>, then add one line, so evolve keeps its embedding model in this folder and not in your temp folder, which macOS clears:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>echo "FASTEMBED_CACHE_PATH=$DEV/models" &gt;&gt; $EVOLVE_HOME/config.env</code></pre></div>
   <p>Then start evolve as in <a href="#evolve">step 3</a>. Skip <a href="#enable">step 4</a>: it turns the plugin on in your installed Cortex, and the demo Cortex gets it below. When it is all set up, the folder holds:</p>
