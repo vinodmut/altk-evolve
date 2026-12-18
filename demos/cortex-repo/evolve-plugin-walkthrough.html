@@ -402,7 +402,7 @@ evolve serve --transport sse --port 8201</code></pre></div>
 
 <section class="card" id="demo">
   <h2>Recording a demo</h2>
-  <p>For a video, run the walkthrough on a Cortex of its own: a portable Cortex, in a folder in your home directory that survives restarts. Its history holds only the demo's sessions. Its pipeline has the parsers and evolve, without <code>context-guru</code>, so the rows where evolve acted name it. Your installed Cortex and its config are left as they are. A ticker prints a line for each thing evolve does, including the learning, which has no row in <code>cortex observe</code>.</p>
+  <p>For a video, run the walkthrough on a Cortex of its own: a portable Cortex, in a folder in your home directory that survives restarts. Its history holds only the demo's sessions. Its pipeline has the parsers and evolve, without <code>context-guru</code>, so the rows where evolve acted name it. Your installed Cortex and its config are left as they are. An optional ticker prints a line for each thing evolve does, including the learning, which has no row in <code>cortex observe</code>.</p>
 
   <h3>A folder for the demo</h3>
   <p>In each terminal, set the variables from <a href="#before">Before you start</a>, with <code>DEV</code> in your home directory, and <code>recent</code> asking the demo Cortex, on 47801:</p>
@@ -420,7 +420,7 @@ recent() { curl -s --noproxy '*' 127.0.0.1:47801/v1/sessions \
     <tr><td><code>.cortex-portable</code></td><td>The demo Cortex: its config, its own CA, its history</td></tr>
     <tr><td><code>codex-home</code></td><td>Codex's settings for the demo, without the proxy lines</td></tr>
     <tr><td><code>evolve</code>, <code>models</code></td><td>Evolve's settings and guidelines, and its embedding model</td></tr>
-    <tr><td><code>evolve-ticker.sh</code>, <code>cortex.log</code></td><td>The ticker, and the demo Cortex's log, which it reads</td></tr>
+    <tr><td><code>cortex.log</code>, <code>evolve-ticker.sh</code></td><td>The demo Cortex's log, and the ticker, which reads it, if you use one</td></tr>
     <tr><td><code>scratch</code>, <code>repo</code></td><td>Where Codex works, made by steps 5 and 6</td></tr>
   </table>
 
@@ -454,8 +454,9 @@ curl -s --noproxy '*' 127.0.0.1:47801/v1/pipeline | jq -c '[.outbound[].name]'</
   <p>The <code>codex</code> commands in steps 5 to 7 then go through the demo Cortex, as they are. So does everything else you run in that terminal, so keep it for the demo. In the steps' commands, put 47801 in place of 47601, and <code>$DEV/cortex.log</code> in place of <code>~/.cortex/proxy.log</code>. <code>recent</code> above already asks 47801.</p>
   <div class="callout caution"><span class="icon">!</span><div><p><b>Don't run Codex anywhere else while you record.</b> If your installed Cortex has the plugin on, from step 4, it sends those sessions to the same evolve.</p></div></div>
 
-  <h3>The ticker</h3>
-  <p>Save it once:</p>
+  <h3>The ticker, optional</h3>
+  <p>You can skip it. The <code>watch</code> in <a href="#teach">step 6</a> shows guidelines as they are added and withdrawn, and <code>cortex observe</code> shows the rows where evolve injected. The ticker puts it all on one screen, one line for each event, and adds what neither shows: the text of the guidelines injected, without opening a row; the moment a session is sent to learn, which otherwise leaves a minute with nothing happening on screen in step 6; and the requests where evolve had nothing to add or couldn't be reached. Without it, keep the step 6 <code>watch</code> in the shot instead.</p>
+  <p>To use it, save it once:</p>
   <div class="cmd" data-label="Terminal 2"><pre><code>cat &gt; $DEV/evolve-ticker.sh &lt;&lt;'EOF'
 #!/bin/bash
 # Prints a line for each thing evolve does: a guideline injected, a session sent to
@@ -568,7 +569,7 @@ chmod +x $DEV/evolve-ticker.sh</code></pre></div>
   <p>Open the viewer on the demo Cortex:</p>
   <div class="cmd" data-label="cortex observe"><pre><code>cortex observe --endpoint http://127.0.0.1:47801</code></pre></div>
   <table>
-    <tr><th>Step</th><th>In <code>cortex observe</code></th><th>In the ticker</th></tr>
+    <tr><th>Step</th><th>In <code>cortex observe</code></th><th>In the ticker, if you use it</th></tr>
     <tr><td><a href="#inject">5</a>, the canary</td><td>Rows with ACTION <code>modify</code>, PLUGIN <code>evolve</code></td><td><code>added #1</code>, then <code>injected #1</code></td></tr>
     <tr><td><a href="#teach">6</a>, the rule is learned</td><td>Rows say <code>observe</code>, <code>inference-parser</code>: evolve had nothing to add</td><td><code>no guidelines</code>, then, a minute after Codex finishes, <code>learning</code> and <code>learned #2</code></td></tr>
     <tr><td><a href="#follow">7</a>, the rule is followed</td><td><code>modify</code>, <code>evolve</code> again</td><td><code>injected #2</code>, with the rule's text</td></tr>
@@ -581,7 +582,7 @@ chmod +x $DEV/evolve-ticker.sh</code></pre></div>
     <li>Press <span class="kbd">P</span> for the pipeline, then Enter on <code>evolve</code>, for its counters: requests injected, fetch errors, sessions sent to learn.</li>
     <li>Don't press <span class="kbd">x</span> or <span class="kbd">R</span> on camera: they erase sessions.</li>
   </ul>
-  <p>Use the interactive Codex commands in steps 5 to 7, so the hook rejecting Codex's first commit in step 6 is on screen. With a new Codex home, Codex may first ask whether to trust the directory. End each step with its <code>git log</code> command, which shows the trailer. Keep three terminals in the shot: Codex, <code>cortex observe</code> and the ticker. Evolve's and the demo Cortex's can stay off screen.</p>
+  <p>Use the interactive Codex commands in steps 5 to 7, so the hook rejecting Codex's first commit in step 6 is on screen. With a new Codex home, Codex may first ask whether to trust the directory. End each step with its <code>git log</code> command, which shows the trailer. Keep three terminals in the shot: Codex, <code>cortex observe</code>, and the ticker or the step 6 <code>watch</code>. Evolve's and the demo Cortex's can stay off screen.</p>
 
   <h3>Before each take</h3>
   <p>Stop the demo Cortex with <span class="kbd">Ctrl</span>-<span class="kbd">C</span>, delete its history, and start it again with the same command. Its config and CA are kept.</p>
